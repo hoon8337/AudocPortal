@@ -1,5 +1,5 @@
 {
-  "version": "6.1",
+  "version": "6.2",
   "updatedAt": "2026-12-31",
-  "notes": "GitHub Pages + GitHub Actions 완전 자동 빌드 및 13.1.Patch_AuDocPortal 자동 패치 연동"
+  "notes": "v6.2: PC 탐색기/바탕화면 직접 드래그앤드롭 및 Ctrl+C 탐색기 복사 오류 수정"
 }

@@ -1,7 +1,8 @@
 {
-  "version": "6.1",
+  "version": "6.2",
   "exeFileName": "AuDoc_Drive_Portal_v6.1.exe",
   "updatedAt": "2026-12-31",
   "forceUpdate": false,
-  "notes": "GitHub Actions 완전 자동 .exe 빌드 및 13.1.Patch_AuDocPortal 자동 동기화 지원"
+  "notes": "v6.2: pywebview JS 브리지 오류 수정, 탐색기/바탕화면 직접 드래그앤드롭 및 Ctrl+C PC 탐색기 복사 완전 지원",
+  "fileName": "AuDoc_Drive_Portal_v6.2.exe"
 }
