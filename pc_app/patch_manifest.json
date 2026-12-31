@@ -1,0 +1,7 @@
+{
+  "version": "6.1",
+  "exeFileName": "AuDoc_Drive_Portal_v6.1.exe",
+  "updatedAt": "2026-12-31",
+  "forceUpdate": false,
+  "notes": "GitHub Actions 완전 자동 .exe 빌드 및 13.1.Patch_AuDocPortal 자동 동기화 지원"
+}

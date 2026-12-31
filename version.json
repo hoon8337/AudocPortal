@@ -1,5 +1,5 @@
 {
-  "version": "6.0",
+  "version": "6.1",
   "updatedAt": "2026-12-31",
-  "notes": "하이브리드 PC 앱(.exe) 브리지 연동 · 13.1.Patch_AuDocPortal 자동 패치 · 탐색기 Ctrl+V 폴더 복사 및 초고속 직접 저장"
+  "notes": "GitHub Pages + GitHub Actions 완전 자동 빌드 및 13.1.Patch_AuDocPortal 자동 패치 연동"
 }

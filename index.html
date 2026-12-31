@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.0</title>
+  <title>오독포탈 · AuDoc Portal v6.1</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -940,7 +940,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.0</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.1</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -964,7 +964,7 @@
     </div>
   </div>
 
-  <!-- Auto Update Notification Banner (v6.0) -->
+  <!-- Auto Update Notification Banner (v6.1) -->
   <div id="updateBanner" class="update-banner">
     <span id="updateBannerText">✨ 새 버전이 출시되었습니다.</span>
     <button type="button" class="update-banner-btn" onclick="forceRefreshPortalApp()">⚡ 지금 최신버전으로 업데이트</button>
@@ -978,7 +978,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.0</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.1 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.1</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1111,7 +1111,7 @@
   <!-- PC Right-Click Context Menu -->
   <div id="ctxMenu" class="ctx-menu"></div>
 
-  <!-- Download Mode Choice Modal (v6.0: Direct PC Folder vs Fast ZIP) -->
+  <!-- Download Mode Choice Modal (v6.1: Direct PC Folder vs Fast ZIP) -->
   <div id="downloadChoiceModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('downloadChoiceModal')">
     <div class="modal-card" style="max-width:440px;">
       <div class="modal-head">
@@ -4351,7 +4351,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.0';
+      const APP_VERSION = '6.1';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
