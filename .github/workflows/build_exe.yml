@@ -1,0 +1,90 @@
+name: Build AuDoc Portal Windows EXE & Auto-Sync 13.1
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'pc_app/**'
+      - '.github/workflows/build_exe.yml'
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: '패치 노트 (선택)'
+        required: false
+        default: '오독포탈 PC 자동 빌드 패치'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Read version from pc_app/patch_manifest.json
+        id: meta
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw -Encoding UTF8 "pc_app/patch_manifest.json" | ConvertFrom-Json
+          $ver = $manifest.version
+          $notes = if ("${{ github.event.inputs.release_notes }}") { "${{ github.event.inputs.release_notes }}" } else { $manifest.notes }
+          $exeName = "AuDoc_Drive_Portal_v$ver.exe"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "exe_name=$exeName" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "notes=$notes" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Building version: $ver ($exeName)"
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r pc_app/requirements.txt
+
+      - name: Build single-file Windows EXE with PyInstaller
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $stem = "AuDoc_Drive_Portal_v$ver"
+          pyinstaller --noconfirm --onefile --windowed --name $stem --icon "pc_app/audoc_icon.ico" "pc_app/AuDoc_Drive_Portal.py"
+          Copy-Item "pc_app/patch_manifest.json" "dist/patch_manifest.json" -Force
+          Get-ChildItem dist
+
+      - name: Publish EXE to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: AuDoc Portal PC v${{ steps.meta.outputs.version }}
+          body: ${{ steps.meta.outputs.notes }}
+          files: |
+            dist/${{ steps.meta.outputs.exe_name }}
+            dist/patch_manifest.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync built EXE & manifest to Google Drive 13.1.Patch_AuDocPortal
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $exeName = "${{ steps.meta.outputs.exe_name }}"
+          $notes = "${{ steps.meta.outputs.notes }}"
+          $repo = "${{ github.repository }}"
+          $exeUrl = "https://github.com/$repo/releases/download/v$ver/$exeName"
+          $gasUrl = "https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec"
+          $payload = @{
+            action = "syncPatchFromRelease"
+            secret = "AUDOC_PATCH_2026_AUTO_SYNC"
+            version = $ver
+            exeFileName = $exeName
+            exeUrl = $exeUrl
+            notes = $notes
+          } | ConvertTo-Json -Depth 3
+          $bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+          $resp = Invoke-RestMethod -Uri $gasUrl -Method Post -Body $bytes -ContentType "text/plain; charset=utf-8" -TimeoutSec 180
+          Write-Host "GAS Sync Result:" ($resp | ConvertTo-Json -Depth 5)
