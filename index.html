@@ -1,0 +1,4529 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>오독포탈 · AuDoc Portal v6.0</title>
+    <meta property="og:type" content="website" />
+  <meta property="og:title" content="오독포탈" />
+  <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
+  <meta property="og:image" content="./icon-512.png" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="오독포탈" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <style>
+    :root {
+      --brand-50: #eff6ff;
+      --brand-100: #dbeafe;
+      --brand-200: #bfdbfe;
+      --brand-500: #2563eb;
+      --brand-600: #1d4ed8;
+      --brand-700: #1e40af;
+      --brand-grad: linear-gradient(135deg, #1a6dff 0%, #0099ff 100%);
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --danger: #ef4444;
+      --danger-soft: #fef2f2;
+      --success: #10b981;
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 12px 32px rgba(15, 23, 42, 0.12);
+      --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* KakaoTalk In-App Browser Helper Banner */
+    .kakao-bar {
+      display: none; position: sticky; top: 0; z-index: 95;
+      background: linear-gradient(90deg, #fee500 0%, #ffd400 100%);
+      color: #191919; padding: 10px 14px;
+      align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 12.5px; font-weight: 700;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    .kakao-bar.show { display: flex; flex-wrap: wrap; }
+    .kakao-bar-btn {
+      padding: 7px 12px; border-radius: 9px; border: none;
+      background: #191919; color: #fee500;
+      font-size: 12px; font-weight: 800; font-family: inherit;
+      cursor: pointer; white-space: nowrap;
+    }
+
+    /* ================= LOGIN SCREEN ================= */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.34), transparent 44%),
+        radial-gradient(circle at 82% 80%, rgba(0, 162, 255, 0.26), transparent 46%),
+        linear-gradient(155deg, #070d1f 0%, #0d1b3e 52%, #112454 100%);
+      position: relative; overflow: hidden;
+    }
+    .login-card {
+      width: 100%; max-width: 420px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 26px;
+      padding: 36px 28px 28px;
+      box-shadow: 0 28px 70px rgba(2, 8, 28, 0.45);
+      text-align: center;
+      animation: fadeUp 0.35s ease;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .login-logo-box {
+      width: 78px; height: 78px; margin: 0 auto 18px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%);
+      border: 1px solid #dbeafe;
+      box-shadow: 0 12px 28px rgba(26, 109, 255, 0.18), inset 0 1px 0 #fff;
+      display: flex; align-items: center; justify-content: center;
+      padding: 13px;
+    }
+    .login-logo-box img { width: 100%; height: 100%; object-fit: contain; }
+    .login-title { font-size: 23px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 6px; color: #0f172a; }
+    .login-sub { font-size: 13.5px; color: var(--muted); line-height: 1.55; margin: 0 0 24px; }
+    .field-input {
+      width: 100%; padding: 13px 15px;
+      border: 1.5px solid var(--border); border-radius: 13px;
+      font-size: 15px; font-family: inherit; outline: none;
+      background: #f8fafc; color: var(--text);
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+    .field-input:focus {
+      border-color: var(--brand-500); background: #fff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .otp-input {
+      text-align: center; font-size: 24px; font-weight: 800;
+      letter-spacing: 0.35em; padding-left: 24px;
+    }
+    .btn-grad {
+      width: 100%; margin-top: 12px; padding: 13.5px 18px;
+      border: none; border-radius: 13px;
+      background: var(--brand-grad); color: #fff;
+      font-size: 15px; font-weight: 700; font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(26, 109, 255, 0.3);
+      transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .btn-grad:hover { box-shadow: 0 10px 26px rgba(26, 109, 255, 0.4); }
+    .btn-grad:active { transform: scale(0.985); }
+    .btn-grad:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ghost-full {
+      width: 100%; margin-top: 8px; padding: 10px 14px;
+      border: 1px solid var(--border); border-radius: 12px;
+      background: #fff; color: var(--text-2);
+      font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+    }
+    .login-msg {
+      margin-top: 14px; padding: 11px 13px; border-radius: 12px;
+      font-size: 13px; line-height: 1.5; text-align: left; display: none;
+    }
+    .login-msg.err { display: block; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .login-msg.ok { display: block; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+    .login-install-bar {
+      margin-top: 18px;
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    }
+    .install-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 15px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e2e8f0; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; backdrop-filter: blur(10px);
+      transition: background 0.15s, transform 0.12s;
+    }
+    .install-pill:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+
+    /* ================= MAIN APP SHELL ================= */
+    .app-shell { display: none; min-height: 100vh; flex-direction: column; padding-bottom: 140px; }
+    .app-shell.active { display: flex; }
+
+    /* Topbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      border: 1px solid #dbeafe;
+      box-shadow: 0 2px 8px rgba(26, 109, 255, 0.14);
+      display: flex; align-items: center; justify-content: center;
+      padding: 5px; flex-shrink: 0;
+    }
+    .brand-icon img { width: 100%; height: 100%; object-fit: contain; }
+    .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
+    .company-badge {
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--brand-50); border: 1px solid var(--brand-200);
+      color: var(--brand-600); font-size: 12px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .user-email { font-size: 12.5px; color: var(--muted); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 8px 13px; border-radius: 10px;
+      border: 1px solid var(--border); background: #fff; color: var(--text-2);
+      font-size: 13px; font-weight: 600; font-family: inherit;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.1s;
+    }
+    .btn:hover { background: var(--surface-soft); border-color: var(--border-strong); color: var(--text); }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--brand-grad); color: #fff; border-color: transparent;
+      box-shadow: 0 4px 12px rgba(26, 109, 255, 0.25);
+    }
+    .btn-primary:hover { background: var(--brand-grad); color: #fff; filter: brightness(1.05); }
+    .btn-soft {
+      background: var(--brand-50); color: var(--brand-600); border-color: var(--brand-200);
+    }
+    .btn-soft:hover { background: var(--brand-100); color: var(--brand-700); }
+    .btn-danger-soft {
+      background: var(--danger-soft); color: var(--danger); border-color: #fecaca;
+    }
+    .btn-danger-soft:hover { background: #fee2e2; color: #b91c1c; }
+    .btn-active {
+      background: var(--brand-600); color: #fff; border-color: var(--brand-600);
+    }
+    .btn-active:hover { background: var(--brand-700); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: 9px; }
+
+    /* Container */
+    .main-container {
+      width: 100%; max-width: 1240px; margin: 0 auto;
+      padding: 16px 20px 24px; flex: 1;
+    }
+
+    /* 3-Folder Root Switcher */
+    .root-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-bottom: 16px;
+    }
+    .root-tab {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 11px 14px; min-height: 62px; border-radius: 14px;
+      background: #fff; border: 1.5px solid var(--border);
+      color: var(--text-2); font-size: 14px; font-weight: 700; font-family: inherit;
+      cursor: pointer; box-shadow: var(--shadow-xs);
+      transition: all 0.18s ease;
+    }
+    .root-tab-title {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      font-size: 14.5px; font-weight: 800; line-height: 1.25; letter-spacing: -0.015em;
+    }
+    .root-tab-sub {
+      display: inline-block;
+      font-size: 11.5px; font-weight: 600; line-height: 1.2;
+      color: #64748b; background: #f1f5f9;
+      padding: 2px 9px; border-radius: 999px;
+      letter-spacing: -0.01em;
+      transition: all 0.18s ease;
+    }
+    .root-tab:hover { border-color: var(--brand-200); background: #fafcff; }
+    .root-tab:hover .root-tab-sub { background: var(--brand-50); color: var(--brand-600); }
+    .root-tab.active {
+      background: var(--brand-grad); border-color: transparent; color: #fff;
+      box-shadow: 0 8px 22px rgba(26, 109, 255, 0.28);
+    }
+    .root-tab.active .root-tab-sub {
+      color: #ffffff; background: rgba(255, 255, 255, 0.22);
+    }
+
+    /* Explorer Toolbar */
+    .toolbar-card {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px 14px;
+      box-shadow: var(--shadow-xs);
+      margin-bottom: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .toolbar-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap;
+    }
+    .breadcrumbs {
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      font-size: 14px; font-weight: 700; color: var(--text);
+    }
+    .crumb {
+      padding: 5px 9px; border-radius: 8px; cursor: pointer;
+      color: var(--text-2); transition: background 0.14s, color 0.14s;
+    }
+    .crumb:hover { background: var(--brand-50); color: var(--brand-600); }
+    .crumb.current { color: var(--text); background: var(--surface-soft); cursor: default; }
+    .crumb.drop-over {
+      background: var(--brand-100); color: var(--brand-700);
+      outline: 2px dashed var(--brand-500);
+    }
+    .crumb-sep { color: #cbd5e1; font-weight: 400; user-select: none; }
+    .count-chip {
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      background: var(--surface-soft); padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+
+    .actions-group {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    }
+    .search-box {
+      display: flex; align-items: center;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      border-radius: 10px; padding: 2px 4px 2px 11px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .search-box:focus-within { border-color: var(--brand-500); background: #fff; }
+    .search-box input {
+      border: none; background: transparent; outline: none;
+      font-size: 13px; font-family: inherit; width: 155px; color: var(--text);
+    }
+    .pc-hint {
+      font-size: 11.5px; color: var(--muted);
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-top: 6px; border-top: 1px dashed #edf2f7;
+    }
+    .kbd {
+      display: inline-block; padding: 1px 5px; border-radius: 5px;
+      background: #f1f5f9; border: 1px solid #cbd5e1;
+      font-size: 10.5px; font-weight: 700; color: var(--text-2);
+    }
+
+    /* Favorites Quick Access Bar */
+    .fav-bar {
+      display: none; align-items: center; gap: 7px; flex-wrap: wrap;
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 14px; padding: 9px 13px; margin-bottom: 12px;
+      box-shadow: var(--shadow-xs);
+    }
+    .fav-bar.active { display: flex; }
+    .fav-label {
+      font-size: 12px; font-weight: 800; color: #b45309;
+      background: #fef3c7; border: 1px solid #fde68a;
+      padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .fav-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--surface-soft); border: 1px solid var(--border);
+      font-size: 12.5px; font-weight: 600; color: var(--text-2);
+      cursor: pointer; max-width: 210px;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .fav-chip:hover { background: var(--brand-50); border-color: var(--brand-200); color: var(--brand-700); }
+    .fav-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fav-chip-x {
+      border: none; background: transparent; color: var(--muted);
+      font-size: 11px; cursor: pointer; padding: 0 2px; line-height: 1;
+    }
+    .fav-chip-x:hover { color: var(--danger); }
+
+    /* Clipboard Bar */
+    .clipboard-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 14px; margin-bottom: 12px;
+      background: linear-gradient(90deg, #eff6ff 0%, #f0f9ff 100%);
+      border: 1.5px solid #93c5fd; border-radius: 13px;
+      font-size: 13px; font-weight: 600; color: #1e3a8a;
+      box-shadow: var(--shadow-xs);
+    }
+    .clipboard-bar.active { display: flex; flex-wrap: wrap; }
+
+    /* Drop Upload Overlay */
+    .explorer-stage {
+      position: relative;
+      min-height: 360px;
+    }
+    .upload-drop-overlay {
+      display: none; position: fixed; inset: 0; z-index: 90;
+      background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 24px;
+      pointer-events: none;
+    }
+    .upload-drop-overlay.active { display: flex; }
+    .upload-drop-box {
+      background: #fff; border: 3px dashed var(--brand-500);
+      border-radius: 24px; padding: 40px 52px; text-align: center;
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* ================= LIST VIEW (EXPLORER TABLE) ================= */
+    .list-wrap {
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-xs);
+    }
+    .list-head {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 92px 112px 168px;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+      background: #f8fafc; border-bottom: 1px solid var(--border);
+      font-size: 12px; font-weight: 700; color: var(--muted);
+      user-select: none;
+    }
+    .item-row {
+      display: grid;
+      grid-template-columns: 38px minmax(0, 1fr) 92px 112px 168px;
+      align-items: center; gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer; user-select: none;
+      transition: background 0.12s, outline-color 0.12s;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row:hover { background: #f8fafc; }
+    .item-row.selected { background: #eff6ff; }
+    .item-row.selected:hover { background: #e0edff; }
+    .item-row.cut-dim { opacity: 0.48; }
+    .item-row.drop-over {
+      background: #dbeafe !important;
+      outline: 2px dashed var(--brand-500);
+      outline-offset: -2px;
+    }
+    .item-main {
+      display: flex; align-items: center; gap: 11px; min-width: 0;
+    }
+    .item-thumb {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; background: #f1f5f9; overflow: hidden;
+    }
+    .item-thumb.folder { background: #fef9c3; }
+    .item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .item-title-col { min-width: 0; }
+    .item-name {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .item-sub-mobile { display: none; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .item-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+    .item-actions {
+      display: flex; align-items: center; justify-content: flex-end; gap: 5px;
+    }
+
+    /* ================= GRID VIEW (CAMPRO / GALLERY STYLE) ================= */
+    .grid-wrap {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
+      gap: 13px;
+    }
+    .item-card {
+      position: relative;
+      background: #fff; border: 1.5px solid var(--border);
+      border-radius: 16px; overflow: hidden;
+      cursor: pointer; user-select: none;
+      box-shadow: var(--shadow-xs);
+      transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s, background 0.14s;
+      display: flex; flex-direction: column;
+    }
+    .item-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); border-color: var(--border-strong); }
+    .item-card.selected {
+      border-color: var(--brand-500);
+      background: #f5f9ff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+    .item-card.cut-dim { opacity: 0.48; }
+    .item-card.drop-over {
+      border-color: var(--brand-500);
+      background: #dbeafe !important;
+      transform: scale(1.02);
+    }
+    .card-check-wrap {
+      position: absolute; top: 9px; left: 9px; z-index: 3;
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 8px; padding: 3px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      opacity: 0; transition: opacity 0.14s;
+    }
+    .item-card:hover .card-check-wrap,
+    .item-card.selected .card-check-wrap,
+    .select-mode .card-check-wrap { opacity: 1; }
+    .card-more-btn {
+      position: absolute; top: 9px; right: 9px; z-index: 3;
+      width: 28px; height: 28px; border-radius: 8px;
+      border: none; background: rgba(255, 255, 255, 0.92);
+      color: var(--text-2); font-weight: 800; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .card-more-btn:hover { background: #fff; color: var(--brand-600); }
+    .card-preview {
+      height: 118px; background: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 42px; overflow: hidden;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .card-preview.folder { background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%); }
+    .card-preview img { width: 100%; height: 100%; object-fit: cover; }
+    .card-body { padding: 10px 11px 11px; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .card-name {
+      font-size: 13.5px; font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .card-meta { font-size: 11.5px; color: var(--muted); }
+
+    /* Custom Checkbox */
+    .chk {
+      width: 19px; height: 19px; border-radius: 6px;
+      border: 1.8px solid #cbd5e1; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all 0.12s; flex-shrink: 0;
+    }
+    .chk.checked {
+      background: var(--brand-grad); border-color: transparent; color: #fff;
+    }
+    .chk.checked::after {
+      content: '✓'; font-size: 12px; font-weight: 800; line-height: 1;
+    }
+
+    /* ================= FLOATING BOTTOM BATCH BAR (CAMPRO STYLE) ================= */
+    .batch-dock {
+      position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 24px);
+      opacity: 0; visibility: hidden; pointer-events: none;
+      z-index: 65;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(18px);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
+      padding: 8px 10px;
+      box-shadow: 0 20px 50px rgba(2, 6, 23, 0.45);
+      display: flex; align-items: center; gap: 4px;
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.18s;
+    }
+    .batch-dock.visible {
+      opacity: 1; visibility: visible; pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+    .batch-count {
+      padding: 6px 11px; border-radius: 12px;
+      background: var(--brand-grad); color: #fff;
+      font-size: 12.5px; font-weight: 800; white-space: nowrap; margin-right: 4px;
+    }
+    .dock-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; min-width: 52px; padding: 6px 8px;
+      border: none; border-radius: 12px; background: transparent; color: #e2e8f0;
+      font-size: 11px; font-weight: 600; font-family: inherit;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.12s, color 0.12s;
+    }
+    .dock-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .dock-btn .ico { font-size: 16px; line-height: 1; }
+    .dock-btn.danger { color: #fca5a5; }
+    .dock-btn.danger:hover { background: rgba(239, 68, 68, 0.22); color: #fecaca; }
+    .dock-btn.review { color: #6ee7b7; }
+    .dock-btn.review:hover { background: rgba(16, 185, 129, 0.24); color: #a7f3d0; }
+    .dock-btn.review-cancel { color: #fcd34d; }
+    .dock-btn.review-cancel:hover { background: rgba(245, 158, 11, 0.24); color: #fef3c7; }
+
+    /* 검토완료 제출 / 제출 취소 버튼 & 사진 개수 [N] & 상태 배지 */
+    .btn-review {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #fff; border-color: transparent;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+    }
+    .btn-review:hover { filter: brightness(1.06); color: #fff; }
+    .btn-review-cancel {
+      background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+      color: #fff; border-color: transparent;
+      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);
+    }
+    .btn-review-cancel:hover { filter: brightness(1.06); color: #fff; }
+    .photo-count-badge {
+      display: inline-block; margin-left: 5px;
+      font-size: 12.5px; font-weight: 800; color: #0284c7;
+      letter-spacing: -0.01em;
+    }
+    .photo-count-badge.zero { color: #94a3b8; font-weight: 700; }
+    .folder-status-tag {
+      display: inline-flex; align-items: center; gap: 3px;
+      margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; vertical-align: middle;
+    }
+    .folder-status-tag.pending { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .folder-status-tag.done { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    @keyframes completedFlash {
+      0% { background: #dcfce7; box-shadow: inset 0 0 0 1.5px #4ade80; }
+      70% { background: #ecfdf5; box-shadow: inset 0 0 0 1px #86efac; }
+      100% { background: transparent; box-shadow: none; }
+    }
+    .item-row.just-completed, .item-card.just-completed {
+      animation: completedFlash 3.2s ease-out;
+    }
+
+    /* 검토완료 제출 확인 모달 경고 박스 */
+    .review-warn-box {
+      padding: 14px 16px; border-radius: 14px;
+      background: #fef2f2; border: 1.5px solid #fecaca;
+      color: #991b1b; font-size: 13.5px; line-height: 1.65;
+      margin-top: 12px;
+    }
+    .review-warn-box strong { color: #7f1d1d; }
+    .review-target-list {
+      display: flex; flex-direction: column; gap: 8px;
+      max-height: 180px; overflow-y: auto;
+      padding: 10px 12px; border-radius: 12px;
+      background: #f8fafc; border: 1px solid var(--border);
+    }
+    .review-target-row {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 13px; color: var(--text);
+    }
+    .review-target-row .old-name { color: var(--muted); font-weight: 600; }
+    .review-target-row .arrow { color: #059669; font-weight: 800; }
+    .review-target-row .new-name { color: #047857; font-weight: 800; word-break: break-all; }
+    .review-target-row .arrow.cancel { color: #d97706; }
+    .review-target-row .new-name.cancel { color: #b45309; }
+    .review-info-box {
+      padding: 14px 16px; border-radius: 14px;
+      background: #fffbeb; border: 1.5px solid #fde68a;
+      color: #92400e; font-size: 13.5px; line-height: 1.65;
+      margin-top: 12px;
+    }
+    .review-info-box strong { color: #78350f; }
+
+    /* ================= WINDOWS EXPLORER LEFT FOLDER TREE ================= */
+    .explorer-split {
+      display: flex; align-items: flex-start; gap: 14px;
+      width: 100%; min-width: 0;
+    }
+    .tree-sidebar {
+      width: 265px; flex-shrink: 0;
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; box-shadow: var(--shadow-xs);
+      display: flex; flex-direction: column;
+      max-height: calc(100vh - 210px); min-height: 360px;
+      position: sticky; top: 76px;
+      overflow: hidden;
+      transition: width 0.18s ease, opacity 0.18s ease;
+    }
+    .tree-sidebar.collapsed { display: none; }
+    .tree-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 13px; border-bottom: 1px solid #f1f5f9;
+      background: #f8fafc;
+    }
+    .tree-head-title {
+      font-size: 13px; font-weight: 800; color: var(--text);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .tree-tip {
+      font-size: 11px; color: var(--brand-600); font-weight: 600;
+      background: var(--brand-50); padding: 6px 12px;
+      border-bottom: 1px solid #e0e7ff;
+    }
+    .tree-body {
+      flex: 1; overflow-y: auto; padding: 8px 6px 12px;
+    }
+    .tree-node-row {
+      display: flex; align-items: center; gap: 4px;
+      padding: 6px 8px; border-radius: 9px;
+      cursor: pointer; user-select: none;
+      font-size: 13px; font-weight: 600; color: var(--text-2);
+      transition: background 0.12s, color 0.12s, outline 0.12s;
+      position: relative;
+    }
+    .tree-node-row:hover { background: #f1f5f9; color: var(--text); }
+    .tree-node-row.active {
+      background: var(--brand-50); color: var(--brand-700); font-weight: 800;
+    }
+    .tree-node-row.drop-over {
+      background: #dbeafe !important;
+      color: #1d4ed8 !important;
+      outline: 2px dashed #2563eb;
+      outline-offset: -2px;
+    }
+    .tree-node-row.drop-over::after {
+      content: '여기로 이동';
+      margin-left: auto;
+      padding: 1px 6px; border-radius: 6px;
+      background: #2563eb; color: #fff;
+      font-size: 10.5px; font-weight: 800; flex-shrink: 0;
+    }
+    .tree-toggle {
+      width: 20px; height: 20px; border-radius: 5px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; color: var(--muted); flex-shrink: 0;
+      transition: background 0.12s;
+    }
+    .tree-toggle:hover { background: rgba(15, 23, 42, 0.08); color: var(--text); }
+    .tree-name {
+      flex: 1; min-width: 0;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tree-children { padding-left: 14px; }
+    .tree-empty {
+      font-size: 11.5px; color: #94a3b8; padding: 4px 8px 4px 26px;
+    }
+    .explorer-main-col { flex: 1; min-width: 0; }
+    .item-row.drop-over, .item-card.drop-over {
+      background: #dbeafe !important;
+      outline: 2px dashed #2563eb !important;
+      outline-offset: -2px;
+    }
+    .drag-ghost-pill {
+      position: fixed; top: -999px; left: -999px;
+      padding: 8px 14px; border-radius: 999px;
+      background: #1e293b; color: #fff;
+      font-size: 13px; font-weight: 800;
+      box-shadow: 0 10px 25px rgba(15,23,42,0.35);
+      pointer-events: none; z-index: 9999;
+    }
+    @media (max-width: 900px) {
+      .explorer-split { flex-direction: column; }
+      .tree-sidebar {
+        width: 100%; position: static; max-height: 260px; min-height: 120px;
+      }
+    }
+
+    /* ================= CONTEXT MENU (PC EXPLORER) ================= */
+    .ctx-menu {
+      position: fixed; z-index: 80; display: none;
+      min-width: 210px;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 6px;
+      box-shadow: var(--shadow-md);
+    }
+    .ctx-menu.open { display: block; animation: popIn 0.12s ease; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .ctx-item {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 9px 11px; border: none; border-radius: 9px;
+      background: transparent; color: var(--text);
+      font-size: 13px; font-weight: 600; font-family: inherit;
+      cursor: pointer; text-align: left;
+    }
+    .ctx-item:hover { background: var(--brand-50); color: var(--brand-600); }
+    .ctx-item.danger { color: var(--danger); }
+    .ctx-item.danger:hover { background: var(--danger-soft); color: #b91c1c; }
+    .ctx-item .hint { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .ctx-div { height: 1px; background: #f1f5f9; margin: 5px 4px; }
+
+    /* ================= MODALS ================= */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 70;
+      background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 560px; max-height: 88vh;
+      background: #fff; border-radius: 22px;
+      box-shadow: var(--shadow-lg);
+      display: flex; flex-direction: column; overflow: hidden;
+      animation: fadeUp 0.18s ease;
+    }
+    .modal-card.wide { max-width: 900px; height: 84vh; }
+    .modal-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; }
+    .modal-foot {
+      padding: 12px 20px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+      background: #f8fafc;
+    }
+
+    /* Folder Picker List */
+    .picker-roots { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .picker-list {
+      border: 1px solid var(--border); border-radius: 12px;
+      max-height: 290px; overflow-y: auto; background: #fff;
+    }
+    .picker-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 14px; border-bottom: 1px solid #f1f5f9;
+      cursor: pointer; font-size: 14px; font-weight: 600;
+    }
+    .picker-row:last-child { border-bottom: none; }
+    .picker-row:hover { background: var(--brand-50); color: var(--brand-600); }
+
+    /* Empty & Loading */
+    .state-box {
+      background: #fff; border: 1px solid var(--border); border-radius: 16px;
+      padding: 54px 20px; text-align: center; color: var(--muted);
+    }
+    .spinner {
+      width: 34px; height: 34px; margin: 0 auto 12px;
+      border: 3.5px solid #e2e8f0; border-top-color: var(--brand-500);
+      border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translate(-50%, -14px);
+      z-index: 100; opacity: 0; pointer-events: none;
+      background: rgba(15, 23, 42, 0.94); color: #fff;
+      padding: 11px 18px; border-radius: 12px;
+      font-size: 13.5px; font-weight: 600;
+      box-shadow: var(--shadow-md);
+      transition: opacity 0.2s, transform 0.2s;
+      max-width: calc(100vw - 32px); text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Install Guide Cards */
+    .install-step {
+      padding: 13px 15px; border-radius: 13px;
+      background: #f8fafc; border: 1px solid var(--border);
+      margin-bottom: 10px; font-size: 13.5px; line-height: 1.6;
+    }
+    .install-step strong { color: var(--brand-700); }
+
+    /* ================= RESPONSIVE MOBILE ================= */
+    @media (max-width: 780px) {
+      .topbar { padding: 9px 12px; }
+      .user-email, .pc-hint { display: none !important; }
+      .main-container { padding: 12px 12px 24px; }
+      .root-tabs { gap: 7px; }
+      .root-tab { padding: 9px 6px; min-height: 54px; font-size: 12.5px; gap: 3px; border-radius: 12px; }
+      .root-tab-title { font-size: 12.5px; gap: 4px; }
+      .root-tab-sub { font-size: 10px; padding: 1.5px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .list-head { display: none; }
+      .item-row {
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        padding: 11px 12px;
+      }
+      .item-meta { display: none; }
+      .item-sub-mobile { display: block; }
+      .grid-wrap { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .card-preview { height: 104px; }
+      .search-box input { width: 115px; }
+      .btn-label-hide-sm { display: none; }
+      .batch-dock { top: 60px; bottom: auto; transform: translate(-50%, -16px); border-radius: 16px; padding: 6px 8px; }
+      .batch-dock.visible { transform: translate(-50%, 0); }
+      .dock-btn { min-width: 46px; padding: 5px 6px; font-size: 10.5px; }
+    }
+
+    /* v5.6 Transfer Progress (ZIP Download & Folder Drag-Drop Upload) */
+    .transfer-progress-bar {
+      width: 100%; height: 11px; border-radius: 999px;
+      background: #e2e8f0; overflow: hidden; margin: 12px 0 8px;
+    }
+    .transfer-progress-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: var(--brand-grad); transition: width 0.2s ease;
+    }
+    .transfer-progress-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12.5px; color: var(--muted); gap: 8px;
+    }
+    .transfer-current-file {
+      font-size: 12.5px; color: #334155; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; margin-top: 10px;
+    }
+    /* v5.7 Brand English & Version Badge */
+    .brand-sub-en {
+      font-size: 13px; font-weight: 700; color: var(--muted);
+      letter-spacing: -0.01em; margin-left: -2px;
+    }
+    .version-badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.01em;
+      color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .version-badge:hover {
+      background: #dbeafe; border-color: #60a5fa; transform: translateY(-1px);
+    }
+    .version-badge.has-update {
+      color: #ffffff; background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      border-color: #ea580c; box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
+      animation: verPulse 1.8s infinite;
+    }
+    @keyframes verPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .update-check-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 700;
+      color: #475569; background: #f8fafc; border: 1px solid #cbd5e1;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .update-check-btn:hover {
+      color: #1d4ed8; background: #eff6ff; border-color: #93c5fd;
+    }
+    .update-banner {
+      display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      padding: 9px 16px; background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 100%);
+      color: #ffffff; font-size: 13px; font-weight: 600;
+      box-shadow: 0 2px 10px rgba(29, 78, 216, 0.22);
+    }
+    .update-banner.visible { display: flex; }
+    .update-banner-btn {
+      padding: 5px 12px; border-radius: 999px; border: none;
+      background: #ffffff; color: #1d4ed8; font-size: 12px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    }
+    .update-banner-btn:hover { background: #eff6ff; }
+    .login-brand-en {
+      font-size: 13.5px; font-weight: 700; color: #64748b;
+      margin-top: -6px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .login-ver-pill {
+      display: inline-block; padding: 1px 7px; border-radius: 999px;
+      font-size: 11px; font-weight: 800;
+      color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe;
+    }
+    @media (max-width: 480px) {
+      .brand-sub-en { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- KakaoTalk In-App Browser Auto-Bridge Banner -->
+  <div id="kakaoBar" class="kakao-bar">
+    <span>💬 카카오톡 브라우저에서는 앱 설치가 제한됩니다. 기본 브라우저로 열면 바로 설치됩니다.</span>
+    <button class="kakao-bar-btn" onclick="openInExternalBrowser()">🚀 크롬/사파리로 열기</button>
+  </div>
+
+  <!-- ================= LOGIN VIEW ================= -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="login-logo-box">
+        <img src="./logo-mark.png" alt="AuDoc 로고" />
+      </div>
+      <h1 class="login-title">오독포탈</h1>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.0</span></div>
+      <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
+
+      <div id="stepEmail">
+        <input id="emailInput" class="field-input" type="email" placeholder="예: hong@gmail.com 또는 아이디" autocomplete="email" />
+        <button id="btnSendOtp" class="btn-grad" onclick="handleRequestOtp()">인증번호 받기</button>
+      </div>
+
+      <div id="stepOtp" style="display:none;">
+        <div id="otpSentInfo" style="font-size:13px;color:var(--brand-600);font-weight:700;margin-bottom:10px;"></div>
+        <input id="otpInput" class="field-input otp-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+        <button id="btnVerifyOtp" class="btn-grad" onclick="handleVerifyOtp()">인증하고 접속하기</button>
+        <button class="btn-ghost-full" onclick="resetOtpStep()">다른 이메일로 다시 입력</button>
+      </div>
+
+      <div id="loginMsg" class="login-msg"></div>
+    </div>
+
+    <div class="login-install-bar" id="loginInstallBar">
+      <button class="install-pill" onclick="openInstallGuide('mobile')">📱 핸드폰 앱 설치</button>
+      <button class="install-pill" onclick="openInstallGuide('pc')">💻 PC 프로그램 설치</button>
+    </div>
+  </div>
+
+  <!-- Auto Update Notification Banner (v6.0) -->
+  <div id="updateBanner" class="update-banner">
+    <span id="updateBannerText">✨ 새 버전이 출시되었습니다.</span>
+    <button type="button" class="update-banner-btn" onclick="forceRefreshPortalApp()">⚡ 지금 최신버전으로 업데이트</button>
+    <button type="button" style="background:transparent;border:none;color:rgba(255,255,255,0.85);cursor:pointer;font-size:14px;" onclick="document.getElementById('updateBanner').classList.remove('visible')">✕</button>
+  </div>
+
+  <!-- ================= MAIN PORTAL VIEW ================= -->
+  <div id="appShell" class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
+        <span class="brand-name">오독포탈</span>
+        <span class="brand-sub-en">AuDoc Portal</span>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.0</button>
+        <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
+        <span id="companyBadge" class="company-badge"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btnInstallTop" class="btn btn-soft btn-sm" onclick="openInstallGuide('auto')">📲 앱 설치</button>
+        <span id="userEmailText" class="user-email"></span>
+        <button class="btn btn-sm" onclick="handleLogout()">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- 3-Folder Root Tabs -->
+      <div class="root-tabs">
+        <button class="root-tab" data-root="deploy" onclick="switchRoot('deploy')">
+          <span class="root-tab-title">📦 배포폴더</span>
+        </button>
+        <button class="root-tab" data-root="buyer" onclick="switchRoot('buyer')">
+          <span class="root-tab-title">🏢 주기업 공유폴더</span>
+          <span class="root-tab-sub">서류제출 및 결과서 다운</span>
+        </button>
+        <button class="root-tab" data-root="photo" onclick="switchRoot('photo')">
+          <span class="root-tab-title">📸 사진공유폴더</span>
+          <span class="root-tab-sub">현장사진촬영</span>
+        </button>
+      </div>
+
+      <!-- Favorites Quick Access Bar -->
+      <div id="favBar" class="fav-bar"></div>
+
+      <!-- Explorer Toolbar -->
+      <div class="toolbar-card">
+        <div class="toolbar-row">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
+            <button id="btnGoUp" class="btn btn-soft btn-sm" style="display:none;" onclick="goUpFolder()">⬅ 상위 폴더</button>
+            <div id="breadcrumbs" class="breadcrumbs"></div>
+            <span id="itemCountChip" class="count-chip">0개</span>
+            <button id="btnFavCurrent" class="btn btn-sm" title="현재 폴더 즐겨찾기" onclick="toggleCurrentFolderFavorite()">☆ 즐겨찾기</button>
+          </div>
+
+          <div class="actions-group">
+            <div class="search-box">
+              <input id="searchInput" type="text" placeholder="파일/폴더 검색..." onkeydown="if(event.key==='Enter') handleSearch()" />
+              <button class="btn btn-sm" style="border:none;background:transparent;" onclick="handleSearch()">🔍</button>
+            </div>
+            <button id="btnTreeToggle" class="btn btn-sm" title="윈도우 탐색기 폴더 트리 열기/닫기" onclick="toggleFolderTree()">🌳 폴더 트리</button>
+            <button id="btnViewToggle" class="btn btn-sm" onclick="toggleViewMode()">⊞ 그리드</button>
+            <button id="btnSelectMode" class="btn btn-sm" onclick="toggleSelectMode()">☑ 선택</button>
+            <button id="btnReviewSubmit" class="btn btn-review btn-sm" style="display:none;" title="선택한 점검 폴더에 검토완료 접미사 부여" onclick="handleReviewSubmitClick()">✅ 검토완료 제출</button>
+            <button id="btnReviewCancel" class="btn btn-review-cancel btn-sm" style="display:none;" title="제출됨 상태 폴더의 접미사를 제거해 제출 취소" onclick="handleReviewCancelClick()">↩️ 제출 취소</button>
+            <button id="btnNewFolder" class="btn btn-sm" style="display:none;" onclick="handleNewFolder()">+ 새 폴더</button>
+            <button id="btnCameraUpload" class="btn btn-soft btn-sm" style="display:none;" onclick="document.getElementById('cameraInput').click()">📷 <span class="btn-label-hide-sm">사진</span></button>
+            <button id="btnFolderUpload" class="btn btn-soft btn-sm" style="display:none;" title="폴더 통째로 업로드" onclick="document.getElementById('folderInput').click()">📁 <span class="btn-label-hide-sm">폴더 올리기</span></button>
+            <button id="btnUpload" class="btn btn-primary btn-sm" style="display:none;" onclick="document.getElementById('fileInput').click()">↑ 업로드</button>
+          </div>
+        </div>
+
+        <div class="pc-hint">
+          <span>💡 <strong>탐색기 단축키</strong></span>
+          <span>더블클릭: 열기</span>
+          <span><span class="kbd">Ctrl</span>/<span class="kbd">Shift</span>+클릭: 다중선택</span>
+          <span>우클릭: 메뉴</span>
+          <span>좌측 트리/폴더로 드래그: 즉시 이동</span>
+          <span>창 밖(바탕화면/탐색기)으로 드래그: 파일·폴더 바로 다운로드</span>
+          <span>PC 파일·폴더 끌어놓기: 통째로 업로드</span>
+          <span><span class="kbd">Ctrl+C/X/V</span> 복사·이동</span>
+          <span><span class="kbd">F2</span> 이름변경</span>
+          <span><span class="kbd">Del</span> 삭제</span>
+        </div>
+      </div>
+
+      <!-- Clipboard Bar -->
+      <div id="clipboardBar" class="clipboard-bar">
+        <div id="clipboardText"></div>
+        <div style="display:flex;gap:7px;">
+          <button id="btnPasteHere" class="btn btn-primary btn-sm" onclick="handlePasteHere()">📥 여기에 붙여넣기</button>
+          <button class="btn btn-sm" onclick="clearClipboard()">취소</button>
+        </div>
+      </div>
+
+      <!-- File Explorer Split (Windows Explorer Folder Tree + Main Stage) -->
+      <div class="explorer-split">
+        <aside id="treeSidebar" class="tree-sidebar">
+          <div class="tree-head">
+            <div class="tree-head-title">🌳 폴더 탐색기</div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="폴더 트리 새로고침" onclick="refreshFolderTree()">↻</button>
+              <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="폴더 트리 닫기" onclick="toggleFolderTree(false)">✕</button>
+            </div>
+          </div>
+          <div class="tree-tip">💡 파일·폴더를 끌어다 원하는 폴더에 놓으면 바로 이동됩니다</div>
+          <div id="folderTreeBody" class="tree-body"></div>
+        </aside>
+        <div class="explorer-main-col">
+          <div id="explorerStage" class="explorer-stage"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="fileInput" type="file" multiple style="display:none;" onchange="handleFileUpload(this.files); this.value='';" />
+  <input id="folderInput" type="file" webkitdirectory directory multiple style="display:none;" onchange="handleFolderInputUpload(this.files); this.value='';" />
+  <input id="cameraInput" type="file" accept="image/*" multiple style="display:none;" onchange="handleFileUpload(this.files); this.value='';" />
+  <input id="replaceInput" type="file" style="display:none;" onchange="handleReplaceFileSelected(this.files[0]); this.value='';" />
+
+  <!-- Local Drag-Drop Upload Overlay -->
+  <div id="uploadDropOverlay" class="upload-drop-overlay">
+    <div class="upload-drop-box">
+      <div style="font-size:44px;margin-bottom:10px;">📤</div>
+      <div style="font-size:19px;font-weight:800;color:#0f172a;">여기에 파일 또는 폴더를 놓으면 바로 업로드됩니다</div>
+      <div style="font-size:13.5px;color:var(--muted);margin-top:6px;">폴더 통째로(하위 폴더 포함) · 여러 파일 동시 드래그앤드롭 업로드 지원</div>
+    </div>
+  </div>
+
+  <!-- Floating Bottom Batch Action Bar (@CamPro Style) -->
+  <div id="batchDock" class="batch-dock">
+    <span id="batchCountBadge" class="batch-count">0개</span>
+    <button class="dock-btn" onclick="toggleSelectAll()"><span class="ico">☑️</span><span>전체</span></button>
+    <button id="dockMove" class="dock-btn" onclick="openFolderPicker('move')"><span class="ico">📁</span><span>이동</span></button>
+    <button id="dockCopy" class="dock-btn" onclick="openFolderPicker('copy')"><span class="ico">📑</span><span>복사</span></button>
+    <button id="dockCut" class="dock-btn" onclick="copySelectionToClipboard('cut')"><span class="ico">✂️</span><span>잘라내기</span></button>
+    <button id="dockDownload" class="dock-btn" onclick="handleBatchDownload()"><span class="ico">⬇️</span><span>다운</span></button>
+    <button id="dockReviewSubmit" class="dock-btn review" style="display:none;" onclick="handleReviewSubmitClick()"><span class="ico">✅</span><span>검토완료</span></button>
+    <button id="dockReviewCancel" class="dock-btn review-cancel" style="display:none;" onclick="handleReviewCancelClick()"><span class="ico">↩️</span><span>제출취소</span></button>
+    <button id="dockRename" class="dock-btn" onclick="handleRenameSelected()"><span class="ico">🏷️</span><span>이름</span></button>
+    <button id="dockDelete" class="dock-btn danger" onclick="handleBatchDelete()"><span class="ico">🗑️</span><span>삭제</span></button>
+    <button class="dock-btn" onclick="clearSelection()"><span class="ico">✕</span><span>닫기</span></button>
+  </div>
+
+  <!-- PC Right-Click Context Menu -->
+  <div id="ctxMenu" class="ctx-menu"></div>
+
+  <!-- Download Mode Choice Modal (v6.0: Direct PC Folder vs Fast ZIP) -->
+  <div id="downloadChoiceModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('downloadChoiceModal')">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div class="modal-title">⬇️ 폴더 다운로드 방식 선택</div>
+        <button class="btn btn-sm" onclick="closeModal('downloadChoiceModal')">닫기</button>
+      </div>
+      <div class="modal-body" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;">
+        <div id="downloadChoiceDesc" style="font-size:13.5px;color:#334155;line-height:1.5;"></div>
+        <button type="button" id="btnChoiceExplorerCopy" class="btn btn-primary" style="display:none;justify-content:flex-start;padding:14px 16px;text-align:left;height:auto;" onclick="confirmDownloadChoice('explorer_copy')">
+          <span style="font-size:22px;margin-right:10px;">📋</span>
+          <span>
+            <div style="font-size:14.5px;font-weight:800;">윈도우 탐색기에 바로 붙여넣기 / 드래그 복사 (PC 전용)</div>
+            <div style="font-size:12px;opacity:0.9;margin-top:2px;">초고속 수신 후 탐색기에서 Ctrl+V 또는 드래그로 폴더 통째 복사</div>
+          </span>
+        </button>
+        <button type="button" class="btn btn-primary" style="justify-content:flex-start;padding:14px 16px;text-align:left;height:auto;" onclick="confirmDownloadChoice('folder')">
+          <span style="font-size:22px;margin-right:10px;">📁</span>
+          <span>
+            <div style="font-size:14.5px;font-weight:800;">내 PC 탐색기 폴더에 원본 그대로 바로 저장 (추천)</div>
+            <div style="font-size:12px;opacity:0.9;margin-top:2px;">ZIP 압축 없이 원하는 PC 폴더를 선택해 하위 폴더·파일 그대로 저장</div>
+          </span>
+        </button>
+        <button type="button" class="btn" style="justify-content:flex-start;padding:13px 16px;text-align:left;height:auto;" onclick="confirmDownloadChoice('zip')">
+          <span style="font-size:22px;margin-right:10px;">🗜️</span>
+          <span>
+            <div style="font-size:14px;font-weight:700;color:#0f172a;">초고속 ZIP 파일 1개로 저장</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">무압축(STORE) 고속 패키징으로 다운로드 폴더에 .zip 저장</div>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transfer Progress Modal (v5.6 ZIP Download & Folder Upload) -->
+  <div id="transferProgressModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div id="transferModalTitle" class="modal-title">🗜️ 폴더 ZIP 다운로드 준비 중...</div>
+      </div>
+      <div class="modal-body" style="padding:18px 20px;">
+        <div id="transferStatusText" style="font-size:14px;font-weight:700;color:#0f172a;">잠시만 기다려 주세요...</div>
+        <div class="transfer-progress-bar">
+          <div id="transferProgressFill" class="transfer-progress-fill"></div>
+        </div>
+        <div class="transfer-progress-meta">
+          <span id="transferProgressCount">0 / 0</span>
+          <span id="transferProgressPct">0%</span>
+        </div>
+        <div id="transferCurrentFile" class="transfer-current-file" style="display:none;"></div>
+      </div>
+      <div class="modal-foot" style="display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--border);">
+        <button id="btnTransferCancel" class="btn btn-sm" onclick="cancelActiveTransfer()">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div id="previewModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('previewModal')">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3 id="previewTitle" class="modal-title">미리보기</h3>
+        <div style="display:flex;gap:7px;">
+          <button id="btnPreviewDownload" class="btn btn-primary btn-sm">⬇️ 다운로드</button>
+          <button class="btn btn-sm" onclick="closeModal('previewModal')">닫기</button>
+        </div>
+      </div>
+      <div class="modal-body" style="padding:0;background:#0f172a;display:flex;align-items:center;justify-content:center;">
+        <iframe id="previewFrame" style="width:100%;height:100%;border:none;background:#fff;"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Text Editor Modal -->
+  <div id="editorModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('editorModal')">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h3 id="editorTitle" class="modal-title">텍스트 편집</h3>
+        <button class="btn btn-sm" onclick="closeModal('editorModal')">닫기</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;">
+        <textarea id="editorTextarea" style="flex:1;width:100%;min-height:360px;padding:14px;border:1px solid var(--border);border-radius:12px;font-family:monospace;font-size:13.5px;line-height:1.6;resize:none;outline:none;"></textarea>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('editorModal')">취소</button>
+        <button id="btnSaveEditor" class="btn btn-primary" onclick="handleSaveEditor()">💾 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Destination Folder Picker Modal (Move / Copy) -->
+  <div id="pickerModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('pickerModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="pickerTitle" class="modal-title">대상 폴더 선택</h3>
+        <button class="btn btn-sm" onclick="closeModal('pickerModal')">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div id="pickerRoots" class="picker-roots"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <div id="pickerCrumbs" class="breadcrumbs" style="font-size:13px;"></div>
+          <button class="btn btn-sm" onclick="handlePickerNewFolder()">+ 새 폴더</button>
+        </div>
+        <div id="pickerList" class="picker-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('pickerModal')">취소</button>
+        <button id="btnPickerConfirm" class="btn btn-primary" onclick="handlePickerConfirm()">여기로 이동</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Complete Submit Confirmation Modal -->
+  <div id="reviewSubmitModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('reviewSubmitModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">✅ 검토완료 제출 확인</h3>
+        <button class="btn btn-sm" onclick="closeModal('reviewSubmitModal')">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13.5px;color:var(--text-2);margin-bottom:10px;line-height:1.55;">
+          선택한 점검 폴더명을 아래와 같이 변경하여 <strong>AuDoc 자동 서류생성</strong> 대상으로 제출합니다.
+        </div>
+        <div id="reviewTargetList" class="review-target-list"></div>
+        <div class="review-warn-box">
+          <div style="font-weight:800;font-size:14px;margin-bottom:6px;">⚠️ 과다 요금 청구 주의 안내</div>
+          <div>• <strong>연속해서 같은 서류를 작성(제출)하실 경우 과다 요금이 청구될 수 있습니다.</strong></div>
+          <div>• <strong>연속으로 같은 서류를 다시 작성해야 할 경우에는 반드시 관리자에게 문의해 주세요.</strong></div>
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-top:12px;">
+          위 내용을 확인하셨으며, 선택한 폴더의 검토완료 제출을 진행하시겠습니까?
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('reviewSubmitModal')">취소</button>
+        <button id="btnConfirmReviewSubmit" class="btn btn-review" onclick="confirmReviewSubmit()">✅ 확인 및 검토완료 제출</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Cancel Confirmation Modal -->
+  <div id="reviewCancelModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('reviewCancelModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">↩️ 검토완료 제출 취소 확인</h3>
+        <button class="btn btn-sm" onclick="closeModal('reviewCancelModal')">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13.5px;color:var(--text-2);margin-bottom:10px;line-height:1.55;">
+          선택한 <strong>제출됨</strong> 폴더명 끝의 접미사를 제거하여 원래 폴더명으로 되돌립니다.
+        </div>
+        <div id="reviewCancelTargetList" class="review-target-list"></div>
+        <div class="review-info-box">
+          <div style="font-weight:800;font-size:14px;margin-bottom:6px;">⚠️ 제출 취소 안내</div>
+          <div>• AuDoc 프로그램이 <strong>서류생성을 시작하기 전</strong>에만 정상적으로 취소됩니다.</div>
+          <div>• 이미 서류생성이 시작되었거나 완료(<code>A-</code>)된 경우에는 취소가 반영되지 않을 수 있으니 관리자에게 문의해 주세요.</div>
+        </div>
+        <div style="font-size:13px;color:var(--muted);margin-top:12px;">
+          선택한 폴더의 검토완료 제출을 취소하시겠습니까?
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('reviewCancelModal')">닫기</button>
+        <button id="btnConfirmReviewCancel" class="btn btn-review-cancel" onclick="confirmReviewCancel()">↩️ 확인 및 제출 취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- App / PC Install Modal -->
+  <div id="installModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('installModal')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title">📲 AuDoc 앱 · PC 프로그램 설치</h3>
+        <button class="btn btn-sm" onclick="closeModal('installModal')">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:linear-gradient(135deg,#eff6ff 0%,#f8fafc 100%);border:1px solid #dbeafe;margin-bottom:16px;">
+          <div style="width:58px;height:58px;border-radius:16px;background:#fff;border:1px solid #dbeafe;display:flex;align-items:center;justify-content:center;padding:8px;flex-shrink:0;box-shadow:0 6px 16px rgba(26,109,255,0.14);">
+            <img src="./logo-mark.png" alt="AuDoc 아이콘" style="width:100%;height:100%;object-fit:contain;" />
+          </div>
+          <div>
+            <div style="font-size:15.5px;font-weight:800;color:#0f172a;">오독포탈</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">핸드폰 홈 화면과 PC 바탕화면에 AuDoc 전용 아이콘으로 설치됩니다.</div>
+          </div>
+        </div>
+
+        <div id="nativeInstallArea" style="display:none;margin-bottom:14px;">
+          <button class="btn-grad" style="margin-top:0;" onclick="triggerNativeInstall()">⚡ 지금 바로 원클릭 설치하기</button>
+        </div>
+
+        <div class="install-step">
+          <strong>💻 PC (Windows / Mac 크롬·엣지)</strong><br />
+          브라우저 주소창 맨 오른쪽의 <strong>[앱 설치 아이콘 (모니터+화살표)]</strong>을 클릭하거나, 우측 상단 <strong>메뉴(⋮) → 저장 및 공유 → 페이지 앱으로 설치</strong>를 누르면 바탕화면에 AuDoc 아이콘이 생성됩니다.
+        </div>
+        <div class="install-step">
+          <strong>📱 안드로이드 핸드폰 (크롬 / 삼성인터넷)</strong><br /><span style="font-size:12px;color:#64748b;">※ 카카오톡 안에서 열었다면 우측 하단 (⋮) → [다른 브라우저로 열기]를 먼저 눌러주세요.</span><br />
+          브라우저 우측 상단 <strong>메뉴(⋮) → [앱 설치]</strong> 또는 <strong>[홈 화면에 추가]</strong>를 누르면 핸드폰 앱처럼 실행됩니다.
+        </div>
+        <div class="install-step" style="margin-bottom:0;">
+          <strong>🍎 아이폰 / 아이패드 (Safari)</strong><br />
+          하단 가운데 <strong>공유 버튼(□↑) → [홈 화면에 추가]</strong>를 누르면 AuDoc 아이콘이 홈 화면에 설치됩니다.
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary" onclick="closeModal('installModal')">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /* ============================================================================
+     * AuDoc 공유폴더 포털 v4.0 (PC 탐색기 + 모바일 @CamPro 다중선택·이동·복사·삭제)
+     * ============================================================================ */
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec';
+    const STORAGE_KEY = 'audoc_portal_session_v4';
+    const VIEW_KEY = 'audoc_portal_view_v4';
+
+    const STATE = {
+      sessionToken: '',
+      user: null,
+      rootKey: 'deploy',
+      currentFolderId: '',
+      canEdit: false,
+      breadcrumbs: [],
+      folders: [],
+      files: [],
+      allItems: [],
+      folderCache: {},
+      viewMode: localStorage.getItem(VIEW_KEY) || (window.innerWidth <= 780 ? 'grid' : 'list'),
+      selectMode: false,
+      selectedIds: new Set(),
+      lastClickedIndex: -1,
+      clipboard: null, // { mode: 'copy' | 'cut', items: [{ id, name, isFolder }] }
+      replaceTargetFileId: null,
+      editorFileId: null,
+      pendingEmail: '',
+      pendingReviewTargets: [],
+      pendingReviewCancelTargets: [],
+      justCompletedIds: new Set(),
+      treeOpen: window.innerWidth > 900,
+      treeNodes: {}, // folderId -> { id, name, rootKey, children: [{id, name}] | null, loaded: bool, loading: bool }
+      treeExpanded: {}, // folderId -> true
+      deferredInstallPrompt: null,
+      picker: {
+        mode: 'move', // 'move' | 'copy'
+        items: [],
+        rootKey: 'buyer',
+        folderId: '',
+        breadcrumbs: [],
+        folders: []
+      }
+    };
+
+    /* ================= API CLIENT ================= */
+    async function callApi(action, payload) {
+      const body = Object.assign({ action: action }, payload || {});
+      if (STATE.sessionToken && !body.sessionToken) body.sessionToken = STATE.sessionToken;
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body),
+        redirect: 'follow'
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (e) {
+        throw new Error('서버 응답을 해석할 수 없습니다. Apps Script 새 버전 배포 상태를 확인해 주세요.');
+      }
+      if (!json.ok) {
+        const errMsg = String(json.error || '요청 처리 중 오류가 발생했습니다.');
+        if (
+          errMsg.indexOf('세션') !== -1 ||
+          errMsg.indexOf('정지된 계정') !== -1 ||
+          errMsg.indexOf('계정 권한이 변경') !== -1
+        ) {
+          stopSilentSync();
+          localStorage.removeItem(STORAGE_KEY);
+          STATE.sessionToken = '';
+          STATE.user = null;
+          STATE.folderCache = {};
+          const stage = document.getElementById('explorerStage');
+          if (stage) stage.innerHTML = '';
+          const treeBody = document.getElementById('folderTreeBody');
+          if (treeBody) treeBody.innerHTML = '';
+          showLogin();
+          const loginErrEl = document.getElementById('loginError');
+          if (loginErrEl) {
+            loginErrEl.textContent = errMsg;
+            loginErrEl.style.display = 'block';
+          }
+        }
+        throw new Error(errMsg);
+      }
+      return json.data;
+    }
+
+    /* ================= UI HELPERS ================= */
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '-';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      let val = bytes;
+      while (val >= 1024 && i < units.length - 1) { val /= 1024; i++; }
+      return (i === 0 ? val : val.toFixed(1)) + ' ' + units[i];
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    }
+
+    function getFileIcon(item) {
+      if (item.isFolder) return '📁';
+      const ext = (item.ext || '').toLowerCase();
+      if (item.isImage) return '🖼️';
+      if (ext === 'pdf') return '📕';
+      if (['xls', 'xlsx', 'csv'].indexOf(ext) !== -1) return '📗';
+      if (['doc', 'docx', 'hwp', 'hwpx'].indexOf(ext) !== -1) return '📘';
+      if (['ppt', 'pptx'].indexOf(ext) !== -1) return '📙';
+      if (['zip', 'rar', '7z'].indexOf(ext) !== -1) return '🗜️';
+      if (['exe', 'msi', 'apk'].indexOf(ext) !== -1) return '⚙️';
+      if (['txt', 'md', 'json', 'xml', 'html', 'css', 'js', 'py'].indexOf(ext) !== -1) return '📝';
+      return '📄';
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      if (id === 'previewModal') document.getElementById('previewFrame').src = 'about:blank';
+    }
+
+    /* ================= AUTH FLOW ================= */
+    function setLoginMsg(type, text) {
+      const el = document.getElementById('loginMsg');
+      el.className = 'login-msg ' + (type || '');
+      el.textContent = text || '';
+    }
+
+    async function handleRequestOtp() {
+      const email = document.getElementById('emailInput').value.trim();
+      if (!email) { setLoginMsg('err', '등록된 구글 이메일 또는 아이디를 입력해 주세요.'); return; }
+      const btn = document.getElementById('btnSendOtp');
+      btn.disabled = true;
+      btn.textContent = '인증번호 발송 중...';
+      setLoginMsg('', '');
+      try {
+        const data = await callApi('requestEmailOtp', { email: email });
+        STATE.pendingEmail = data.email || email;
+        document.getElementById('stepEmail').style.display = 'none';
+        document.getElementById('stepOtp').style.display = 'block';
+        document.getElementById('otpSentInfo').textContent = STATE.pendingEmail + ' 로 6자리 인증번호가 발송되었습니다.';
+        setLoginMsg('ok', '메일함을 확인하시고 6자리 숫자를 입력해 주세요.');
+        setTimeout(function () { document.getElementById('otpInput').focus(); }, 60);
+      } catch (err) {
+        setLoginMsg('err', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '인증번호 받기';
+      }
+    }
+
+    async function handleVerifyOtp() {
+      const code = document.getElementById('otpInput').value.trim();
+      if (!code || code.length < 6) { setLoginMsg('err', '6자리 인증번호를 입력해 주세요.'); return; }
+      const btn = document.getElementById('btnVerifyOtp');
+      btn.disabled = true;
+      btn.textContent = '인증 확인 중...';
+      setLoginMsg('', '');
+      try {
+        const data = await callApi('verifyEmailOtp', { email: STATE.pendingEmail, code: code });
+        STATE.sessionToken = data.sessionToken;
+        STATE.user = data.user;
+        localStorage.setItem(STORAGE_KEY, data.sessionToken);
+        enterApp();
+      } catch (err) {
+        setLoginMsg('err', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '인증하고 접속하기';
+      }
+    }
+
+    function resetOtpStep() {
+      document.getElementById('stepOtp').style.display = 'none';
+      document.getElementById('stepEmail').style.display = 'block';
+      document.getElementById('otpInput').value = '';
+      setLoginMsg('', '');
+    }
+
+    function showLogin() {
+      document.getElementById('appShell').classList.remove('active');
+      document.getElementById('loginView').style.display = 'flex';
+      clearSelection();
+    }
+
+    function handleLogout() {
+      stopSilentSync();
+      localStorage.removeItem(STORAGE_KEY);
+      STATE.sessionToken = '';
+      STATE.user = null;
+      STATE.clipboard = null;
+      STATE.folderCache = {};
+      STATE.treeNodes = {};
+      STATE.treeExpanded = {};
+      STATE.folders = [];
+      STATE.files = [];
+      STATE.allItems = [];
+      STATE.breadcrumbs = [];
+      STATE.currentFolderId = '';
+      const stage = document.getElementById('explorerStage');
+      if (stage) stage.innerHTML = '';
+      const treeBody = document.getElementById('folderTreeBody');
+      if (treeBody) treeBody.innerHTML = '';
+      clearSelection();
+      resetOtpStep();
+      showLogin();
+      showToast('로그아웃되었습니다.');
+    }
+
+    function enterApp() {
+      STATE.folderCache = {};
+      STATE.treeNodes = {};
+      STATE.treeExpanded = {};
+      STATE.folders = [];
+      STATE.files = [];
+      STATE.allItems = [];
+      STATE.breadcrumbs = [];
+      STATE.currentFolderId = '';
+      document.getElementById('loginView').style.display = 'none';
+      document.getElementById('appShell').classList.add('active');
+      document.getElementById('companyBadge').textContent = STATE.user.companyName || (STATE.user.isAdmin ? '관리자' : '사용자');
+      document.getElementById('userEmailText').textContent = STATE.user.email || '';
+      updateViewToggleButton();
+      updateTreeToggleButton();
+      switchRoot('photo');
+      prefetchOtherRoots('photo');
+      scheduleSilentSync();
+    }
+
+    /* ================= FOLDER LOADING & RENDERING ================= */
+    function switchRoot(rootKey) {
+      STATE.rootKey = rootKey;
+      document.querySelectorAll('.root-tab').forEach(function (el) {
+        el.classList.toggle('active', el.getAttribute('data-root') === rootKey);
+      });
+      document.getElementById('searchInput').value = '';
+      clearSelection();
+      loadFolder(rootKey, '');
+    }
+
+    function getCacheKey(rootKey, folderId) {
+      const email = (STATE.user && STATE.user.email) || '';
+      const comp = (STATE.user && STATE.user.companyName) || '';
+      const rootInfo = STATE.user && STATE.user.roots && STATE.user.roots[rootKey];
+      const rootFid = (rootInfo && rootInfo.folderId) || 'NONE';
+      return email + '|' + comp + '|' + rootKey + '|' + rootFid + ':' + (folderId || 'ROOT');
+    }
+
+    function invalidateFolderCache(onlyFolderIds) {
+      if (!Array.isArray(onlyFolderIds) || !onlyFolderIds.length) {
+        STATE.folderCache = {};
+        return;
+      }
+      const idSet = new Set(onlyFolderIds.filter(Boolean));
+      Object.keys(STATE.folderCache).forEach(function (k) {
+        for (const fid of idSet) {
+          if (k.endsWith(':' + fid)) delete STATE.folderCache[k];
+        }
+      });
+    }
+
+    // 낙관적 UI: 이동/삭제 시 0ms 만에 화면에서 즉시 항목 제거 (실패 시 원복)
+    function optimisticRemoveItems(itemIds) {
+      const idSet = new Set(itemIds);
+      const snapshot = {
+        folders: STATE.folders.slice(),
+        files: STATE.files.slice(),
+        allItems: STATE.allItems.slice(),
+      };
+      STATE.folders = STATE.folders.filter(function (f) { return !idSet.has(f.id); });
+      STATE.files = STATE.files.filter(function (f) { return !idSet.has(f.id); });
+      STATE.allItems = STATE.folders.concat(STATE.files);
+      document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+      // 현재 폴더 캐시도 즉시 최신화
+      const ck = getCacheKey(STATE.rootKey, STATE.currentFolderId);
+      if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
+        STATE.folderCache[ck].data = Object.assign({}, STATE.folderCache[ck].data, {
+          folders: STATE.folders.slice(),
+          files: STATE.files.slice(),
+        });
+        STATE.folderCache[ck].ts = Date.now();
+      }
+      clearSelection();
+      renderExplorer();
+      return function rollback() {
+        STATE.folders = snapshot.folders;
+        STATE.files = snapshot.files;
+        STATE.allItems = snapshot.allItems;
+        document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+        renderExplorer();
+      };
+    }
+
+    function prefetchOtherRoots(activeRoot) {
+      ['deploy', 'buyer', 'photo'].forEach(function (rk) {
+        if (rk === activeRoot) return;
+        const rInfo = STATE.user && STATE.user.roots && STATE.user.roots[rk];
+        if (!rInfo || !rInfo.folderId) return;
+        const ck = getCacheKey(rk, '');
+        if (STATE.folderCache[ck]) return;
+        callApi('listFolder', { rootKey: rk, folderId: '' })
+          .then(function (data) { STATE.folderCache[ck] = { data: data, ts: Date.now() }; })
+          .catch(function () {});
+      });
+    }
+
+    let loadSeq = 0;
+    async function loadFolder(rootKey, folderId, forceRefresh) {
+      const seq = ++loadSeq;
+      const stage = document.getElementById('explorerStage');
+      const ck = getCacheKey(rootKey, folderId);
+      const cached = !forceRefresh && STATE.folderCache[ck];
+
+      if (cached) {
+        // 0ms instant render from cache
+        applyFolderData(cached.data);
+      } else {
+        stage.innerHTML = '<div class="state-box"><div class="spinner"></div><div>폴더를 불러오는 중...</div></div>';
+      }
+
+      try {
+        const data = await callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' });
+        STATE.folderCache[ck] = { data: data, ts: Date.now() };
+        if (data.currentFolder && data.currentFolder.id) {
+          STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
+        }
+        // Only re-render if still viewing this folder and no selection is active during background refresh
+        if (seq === loadSeq && (!cached || STATE.selectedIds.size === 0)) {
+          applyFolderData(data);
+        }
+      } catch (err) {
+        delete STATE.folderCache[ck];
+        if (seq === loadSeq) {
+          STATE.folders = [];
+          STATE.files = [];
+          STATE.allItems = [];
+          STATE.breadcrumbs = [];
+          document.getElementById('itemCountChip').textContent = '0개';
+          renderBreadcrumbs();
+          renderFolderTree();
+          stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+        }
+      }
+    }
+
+    async function handleSearch() {
+      const q = document.getElementById('searchInput').value.trim();
+      if (!q) { invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true); return; }
+      const stage = document.getElementById('explorerStage');
+      stage.innerHTML = '<div class="state-box"><div class="spinner"></div><div>"' + escapeHtml(q) + '" 검색 중...</div></div>';
+      clearSelection();
+      try {
+        const data = await callApi('searchInRoot', { rootKey: STATE.rootKey, keyword: q });
+        applyFolderData(data);
+      } catch (err) {
+        stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    function naturalCompare(a, b) {
+      const sa = String(a || '').trim();
+      const sb = String(b || '').trim();
+      const re = /(\d+|\D+)/g;
+      const pa = sa.match(re) || [];
+      const pb = sb.match(re) || [];
+      const len = Math.min(pa.length, pb.length);
+      for (let i = 0; i < len; i++) {
+        const ca = pa[i];
+        const cb = pb[i];
+        if (ca === cb) continue;
+        const na = /^\d+$/.test(ca);
+        const nb = /^\d+$/.test(cb);
+        if (na && nb) {
+          const diff = Number(ca) - Number(cb);
+          if (diff !== 0) return diff;
+          if (ca.length !== cb.length) return ca.length - cb.length;
+        } else if (na !== nb) {
+          return na ? -1 : 1;
+        } else {
+          const cmp = ca.localeCompare(cb, 'ko', { sensitivity: 'base' });
+          if (cmp !== 0) return cmp;
+        }
+      }
+      return pa.length - pb.length;
+    }
+
+    function applyFolderData(data) {
+      STATE.currentFolderId = data.currentFolder ? data.currentFolder.id : '';
+      STATE.canEdit = !!data.canEdit;
+      STATE.breadcrumbs = data.breadcrumbs || [];
+      STATE.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.files = (data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.allItems = STATE.folders.concat(STATE.files);
+      STATE.selectedIds.clear();
+      STATE.lastClickedIndex = -1;
+
+      document.getElementById('btnNewFolder').style.display = STATE.canEdit ? '' : 'none';
+      document.getElementById('btnUpload').style.display = STATE.canEdit ? '' : 'none';
+      const btnFolderUp = document.getElementById('btnFolderUpload');
+      if (btnFolderUp) btnFolderUp.style.display = STATE.canEdit ? '' : 'none';
+      document.getElementById('btnCameraUpload').style.display = STATE.canEdit ? '' : 'none';
+      const hasSubmittedInView = STATE.folders.some(function (f) { return isSubmittedFolder(f); });
+      document.getElementById('btnReviewSubmit').style.display = (STATE.rootKey === 'photo' && STATE.canEdit) ? '' : 'none';
+      document.getElementById('btnReviewCancel').style.display = (STATE.rootKey === 'photo' && STATE.canEdit && hasSubmittedInView) ? '' : 'none';
+      document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+
+      syncTreeFromFolderData(data);
+      renderBreadcrumbs();
+      renderFavoritesBar();
+      updateCurrentFolderFavBtn();
+      renderClipboardBar();
+      renderExplorer();
+      renderFolderTree();
+      updateBatchDock();
+      scheduleSilentSync();
+    }
+
+    /* ================= SILENT BACKGROUND AUTO-REFRESH (무깜빡임 백그라운드 자동 갱신) ================= */
+    const SILENT_POLL_FAST_MS = 10000;   // 제출됨(서류 생성 대기) 폴더가 있을 때: 10초마다 조용히 갱신
+    const SILENT_POLL_NORMAL_MS = 30000; // 일반 탐색 상태: 30초마다 조용히 갱신
+    const SILENT_FOCUS_MIN_GAP_MS = 3000;
+    let silentSyncTimer = null;
+    let silentSyncInFlight = false;
+    let lastSilentSyncAt = 0;
+
+    function stopSilentSync() {
+      if (silentSyncTimer) {
+        clearTimeout(silentSyncTimer);
+        silentSyncTimer = null;
+      }
+      silentSyncInFlight = false;
+    }
+
+    function hasPendingSubmittedFolders() {
+      return STATE.rootKey === 'photo' && STATE.folders.some(function (f) { return isSubmittedFolder(f); });
+    }
+
+    function scheduleSilentSync() {
+      if (silentSyncTimer) {
+        clearTimeout(silentSyncTimer);
+        silentSyncTimer = null;
+      }
+      if (!STATE.sessionToken || !STATE.user) return;
+      const delay = hasPendingSubmittedFolders() ? SILENT_POLL_FAST_MS : SILENT_POLL_NORMAL_MS;
+      silentSyncTimer = setTimeout(function () {
+        silentSyncCurrentFolder('timer');
+      }, delay);
+    }
+
+    function buildFolderSignature(folders, files) {
+      const fPart = (folders || []).map(function (f) {
+        return f.id + '|' + (f.name || '') + '|' + (f.updatedAt || '') + '|' + (typeof f.photoCount === 'number' ? f.photoCount : '');
+      }).join('\n');
+      const dPart = (files || []).map(function (f) {
+        return f.id + '|' + (f.name || '') + '|' + (f.size || 0) + '|' + (f.updatedAt || '');
+      }).join('\n');
+      return fPart + '\n---\n' + dPart;
+    }
+
+    function extractReviewBaseName(name) {
+      return String(name || '').trim().replace(/^A-/i, '').replace(REVIEW_SUFFIX_RE, '').trim().toLowerCase();
+    }
+
+    function canRunSilentSync() {
+      if (!STATE.sessionToken || !STATE.user) return false;
+      if (document.hidden) return false;
+      if (silentSyncInFlight) return false;
+      if (STATE.selectedIds.size > 0) return false;
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl && searchEl.value.trim()) return false;
+      if (document.querySelector('.modal-backdrop.open')) return false;
+      const ctx = document.getElementById('ctxMenu');
+      if (ctx && ctx.classList.contains('open')) return false;
+      return true;
+    }
+
+    async function silentSyncCurrentFolder(reason) {
+      if (!canRunSilentSync()) {
+        scheduleSilentSync();
+        return;
+      }
+      const seq = loadSeq;
+      const rootKey = STATE.rootKey;
+      const folderId = STATE.currentFolderId;
+      const prevSig = buildFolderSignature(STATE.folders, STATE.files);
+      const prevSubmittedIds = new Set();
+      const prevSubmittedBases = new Set();
+      if (rootKey === 'photo') {
+        STATE.folders.forEach(function (f) {
+          if (isSubmittedFolder(f)) {
+            prevSubmittedIds.add(f.id);
+            prevSubmittedBases.add(extractReviewBaseName(f.name));
+          }
+        });
+      }
+
+      silentSyncInFlight = true;
+      lastSilentSyncAt = Date.now();
+      try {
+        const data = await callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' });
+        const ck = getCacheKey(rootKey, folderId);
+        STATE.folderCache[ck] = { data: data, ts: Date.now() };
+        if (data.currentFolder && data.currentFolder.id) {
+          STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
+        }
+
+        // 사용자가 이미 다른 폴더로 이동했거나 선택/모달 작업 중이면 화면을 건드리지 않음
+        if (seq !== loadSeq || rootKey !== STATE.rootKey || folderId !== STATE.currentFolderId) return;
+        if (STATE.selectedIds.size > 0 || document.querySelector('.modal-backdrop.open')) return;
+
+        const nextFolders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        const nextFiles = (data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        const nextSig = buildFolderSignature(nextFolders, nextFiles);
+
+        // 변경 사항이 없으면 DOM을 전혀 건드리지 않음 (무깜빡임)
+        if (nextSig === prevSig) return;
+
+        // '제출됨' -> 'A-서류완료' 전환 감지
+        const newlyCompleted = [];
+        if (rootKey === 'photo' && (prevSubmittedIds.size > 0 || prevSubmittedBases.size > 0)) {
+          nextFolders.forEach(function (f) {
+            if (COMPLETED_PREFIX_RE.test(String(f.name || '').trim())) {
+              if (prevSubmittedIds.has(f.id) || prevSubmittedBases.has(extractReviewBaseName(f.name))) {
+                newlyCompleted.push(f);
+              }
+            }
+          });
+        }
+
+        const savedScrollY = window.scrollY;
+        STATE.canEdit = !!data.canEdit;
+        STATE.breadcrumbs = data.breadcrumbs || STATE.breadcrumbs;
+        STATE.folders = nextFolders;
+        STATE.files = nextFiles;
+        STATE.allItems = STATE.folders.concat(STATE.files);
+
+        newlyCompleted.forEach(function (f) { STATE.justCompletedIds.add(f.id); });
+
+        const hasSubmittedInView = STATE.folders.some(function (f) { return isSubmittedFolder(f); });
+        document.getElementById('btnReviewCancel').style.display = (STATE.rootKey === 'photo' && STATE.canEdit && hasSubmittedInView) ? '' : 'none';
+        document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+
+        syncTreeFromFolderData(data);
+        renderExplorer();
+        renderFolderTree();
+        requestAnimationFrame(function () { window.scrollTo(0, savedScrollY); });
+
+        if (newlyCompleted.length === 1) {
+          showToast('🎉 "' + newlyCompleted[0].name + '" 서류 생성이 완료되었습니다!');
+        } else if (newlyCompleted.length > 1) {
+          showToast('🎉 ' + newlyCompleted.length + '건의 서류 생성이 완료되었습니다!');
+        }
+
+        if (newlyCompleted.length > 0) {
+          setTimeout(function () {
+            newlyCompleted.forEach(function (f) { STATE.justCompletedIds.delete(f.id); });
+          }, 3500);
+        }
+      } catch (err) {
+        // 백그라운드 갱신 실패는 조용히 무시 (세션 만료는 callApi에서 자동 처리)
+      } finally {
+        silentSyncInFlight = false;
+        scheduleSilentSync();
+      }
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && STATE.sessionToken && STATE.user) {
+        if (Date.now() - lastSilentSyncAt >= SILENT_FOCUS_MIN_GAP_MS) {
+          silentSyncCurrentFolder('visibility');
+        }
+      }
+    });
+    window.addEventListener('focus', function () {
+      if (STATE.sessionToken && STATE.user && Date.now() - lastSilentSyncAt >= SILENT_FOCUS_MIN_GAP_MS) {
+        silentSyncCurrentFolder('focus');
+      }
+    });
+
+    function goUpFolder() {
+      if (STATE.breadcrumbs.length < 2) return;
+      const parent = STATE.breadcrumbs[STATE.breadcrumbs.length - 2];
+      if (parent && parent.id) loadFolder(STATE.rootKey, parent.id);
+    }
+
+    function renderBreadcrumbs() {
+      const wrap = document.getElementById('breadcrumbs');
+      const upBtn = document.getElementById('btnGoUp');
+      if (upBtn) upBtn.style.display = STATE.breadcrumbs.length > 1 ? '' : 'none';
+      if (!STATE.breadcrumbs.length) { wrap.innerHTML = ''; return; }
+      let html = '';
+      STATE.breadcrumbs.forEach(function (bc, idx) {
+        const isLast = idx === STATE.breadcrumbs.length - 1;
+        if (idx > 0) html += '<span class="crumb-sep">›</span>';
+        html += '<span class="crumb' + (isLast ? ' current' : '') + '" data-folder-id="' + escapeHtml(bc.id) + '" ' +
+          (isLast ? '' : 'onclick="loadFolder(STATE.rootKey, \'' + escapeHtml(bc.id) + '\')" ') +
+          'ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(bc.id) + '\')">' +
+          escapeHtml(bc.name) + '</span>';
+      });
+      wrap.innerHTML = html;
+    }
+
+    function toggleViewMode() {
+      STATE.viewMode = STATE.viewMode === 'list' ? 'grid' : 'list';
+      localStorage.setItem(VIEW_KEY, STATE.viewMode);
+      updateViewToggleButton();
+      renderExplorer();
+    }
+
+    function updateViewToggleButton() {
+      const btn = document.getElementById('btnViewToggle');
+      btn.textContent = STATE.viewMode === 'list' ? '⊞ 그리드' : '☰ 목록';
+    }
+
+    function isCutItem(id) {
+      if (!STATE.clipboard || STATE.clipboard.mode !== 'cut') return false;
+      return STATE.clipboard.items.some(function (x) { return x.id === id; });
+    }
+
+    function renderExplorer() {
+      const stage = document.getElementById('explorerStage');
+      stage.classList.toggle('select-mode', STATE.selectMode);
+
+      if (!STATE.allItems.length) {
+        stage.innerHTML = '<div class="state-box"><div style="font-size:38px;margin-bottom:8px;">📂</div><div style="font-weight:700;color:var(--text-2);">이 폴더가 비어 있습니다</div>' +
+          (STATE.canEdit ? '<div style="font-size:13px;margin-top:5px;">파일을 끌어다 놓거나 상단의 업로드 버튼을 눌러 추가하세요.</div>' : '') +
+          (STATE.breadcrumbs.length > 1 ? '<div style="margin-top:14px;"><button class="btn btn-soft" onclick="goUpFolder()">⬅ 상위 폴더로 돌아가기</button></div>' : '') +
+          '</div>';
+        return;
+      }
+
+      if (STATE.viewMode === 'grid') {
+        renderGridView(stage);
+      } else {
+        renderListView(stage);
+      }
+    }
+
+    function renderListView(stage) {
+      const allSelected = STATE.allItems.length > 0 && STATE.selectedIds.size === STATE.allItems.length;
+      let html = '<div class="list-wrap">';
+      html += '<div class="list-head">' +
+        '<div><span class="chk' + (allSelected ? ' checked' : '') + '" onclick="toggleSelectAll()"></span></div>' +
+        '<div>이름</div><div>크기</div><div>수정일</div><div style="text-align:right;">작업</div>' +
+        '</div>';
+
+      if (STATE.breadcrumbs.length > 1) {
+        const parentBc = STATE.breadcrumbs[STATE.breadcrumbs.length - 2];
+        html += '<div class="item-row" style="background:#f8fafc;" onclick="goUpFolder()" ' +
+          'ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(parentBc.id) + '\')">' +
+          '<div></div>' +
+          '<div class="item-main"><div class="item-thumb folder">↩️</div><div class="item-title-col"><div class="item-name" style="color:var(--brand-600);">.. (상위 폴더: ' + escapeHtml(parentBc.name) + ')</div></div></div>' +
+          '<div class="item-meta">상위 폴더</div><div class="item-meta"></div>' +
+          '<div class="item-actions"><button class="btn btn-soft btn-sm" onclick="event.stopPropagation(); goUpFolder()">위로</button></div>' +
+          '</div>';
+      }
+      STATE.allItems.forEach(function (item, idx) {
+        const selected = STATE.selectedIds.has(item.id);
+        const cutDim = isCutItem(item.id);
+        const thumbHtml = item.isFolder
+          ? '<div class="item-thumb folder">📁</div>'
+          : (item.isImage && item.thumbnailUrl
+            ? '<div class="item-thumb"><img src="' + escapeHtml(item.thumbnailUrl) + '" loading="lazy" alt="" /></div>'
+            : '<div class="item-thumb">' + getFileIcon(item) + '</div>');
+
+        const dragAttrs = 'draggable="true" ondragstart="onItemDragStart(event, ' + idx + ')"' +
+          (item.isFolder ? ' ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
+
+        let quickBtns = '';
+        if (item.isFolder) {
+          quickBtns += '<button class="btn btn-sm" onclick="event.stopPropagation(); openItemByIndex(' + idx + ')">열기</button>';
+          quickBtns += '<button class="btn btn-soft btn-sm" title="폴더 통째로 ZIP 다운로드" onclick="event.stopPropagation(); downloadSingleFolder(' + idx + ')">다운</button>';
+        } else {
+          quickBtns += '<button class="btn btn-soft btn-sm" onclick="event.stopPropagation(); downloadSingleFile(' + idx + ')">다운</button>';
+        }
+        quickBtns += '<button class="btn btn-sm btn-icon" title="더보기 메뉴" onclick="event.stopPropagation(); openContextMenuAtButton(event, ' + idx + ')">⋮</button>';
+
+        const justDone = STATE.justCompletedIds && STATE.justCompletedIds.has(item.id);
+        html += '<div class="item-row' + (selected ? ' selected' : '') + (cutDim ? ' cut-dim' : '') + (justDone ? ' just-completed' : '') + '" ' +
+          'data-idx="' + idx + '" ' + dragAttrs + ' ' +
+          'onclick="onItemClick(event, ' + idx + ')" ' +
+          'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
+          'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
+          'ontouchstart="onItemTouchStart(event, ' + idx + ')" ontouchend="onItemTouchEnd()" ontouchmove="onItemTouchEnd()">' +
+          '<div><span class="chk' + (selected ? ' checked' : '') + '" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ')"></span></div>' +
+          '<div class="item-main">' + thumbHtml +
+            '<div class="item-title-col">' +
+              '<div class="item-name" title="' + escapeHtml(item.name) + '">' + (isFavorited(item.id) ? '⭐ ' : '') + escapeHtml(item.name) + renderFolderBadgesHtml(item) + '</div>' +
+              '<div class="item-sub-mobile">' + (item.isFolder ? '폴더' : formatBytes(item.size)) + ' · ' + formatDate(item.updatedAt) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="item-meta">' + (item.isFolder ? '폴더' : formatBytes(item.size)) + '</div>' +
+          '<div class="item-meta">' + formatDate(item.updatedAt) + '</div>' +
+          '<div class="item-actions">' + quickBtns + '</div>' +
+          '</div>';
+      });
+      html += '</div>';
+      stage.innerHTML = html;
+    }
+
+    function renderGridView(stage) {
+      let html = '<div class="grid-wrap">';
+      if (STATE.breadcrumbs.length > 1) {
+        const parentBc = STATE.breadcrumbs[STATE.breadcrumbs.length - 2];
+        html += '<div class="item-card" style="border-style:dashed;background:#f8fafc;" onclick="goUpFolder()" ' +
+          'ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(parentBc.id) + '\')">' +
+          '<div class="card-preview folder">↩️</div>' +
+          '<div class="card-body"><div class="card-name" style="color:var(--brand-600);">.. 상위 폴더</div><div class="card-meta">' + escapeHtml(parentBc.name) + '</div></div>' +
+          '</div>';
+      }
+      STATE.allItems.forEach(function (item, idx) {
+        const selected = STATE.selectedIds.has(item.id);
+        const cutDim = isCutItem(item.id);
+        const previewHtml = item.isFolder
+          ? '<div class="card-preview folder">📁</div>'
+          : (item.isImage && item.thumbnailUrl
+            ? '<div class="card-preview"><img src="' + escapeHtml(item.thumbnailUrl) + '" loading="lazy" alt="" /></div>'
+            : '<div class="card-preview">' + getFileIcon(item) + '</div>');
+
+        const dragAttrs = 'draggable="true" ondragstart="onItemDragStart(event, ' + idx + ')"' +
+          (item.isFolder ? ' ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
+
+        const justDone = STATE.justCompletedIds && STATE.justCompletedIds.has(item.id);
+        html += '<div class="item-card' + (selected ? ' selected' : '') + (cutDim ? ' cut-dim' : '') + (justDone ? ' just-completed' : '') + '" ' +
+          'data-idx="' + idx + '" ' + dragAttrs + ' ' +
+          'onclick="onItemClick(event, ' + idx + ')" ' +
+          'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
+          'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
+          'ontouchstart="onItemTouchStart(event, ' + idx + ')" ontouchend="onItemTouchEnd()" ontouchmove="onItemTouchEnd()">' +
+          '<div class="card-check-wrap" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ')">' +
+            '<span class="chk' + (selected ? ' checked' : '') + '"></span>' +
+          '</div>' +
+          '<button class="card-more-btn" title="작업 메뉴" onclick="event.stopPropagation(); openContextMenuAtButton(event, ' + idx + ')">⋮</button>' +
+          previewHtml +
+          '<div class="card-body">' +
+            '<div class="card-name" title="' + escapeHtml(item.name) + '">' + (isFavorited(item.id) ? '⭐ ' : '') + escapeHtml(item.name) + renderFolderBadgesHtml(item) + '</div>' +
+            '<div class="card-meta">' + (item.isFolder ? '폴더' : formatBytes(item.size)) + ' · ' + formatDate(item.updatedAt) + '</div>' +
+          '</div>' +
+          '</div>';
+      });
+      html += '</div>';
+      stage.innerHTML = html;
+    }
+
+    /* ================= SELECTION (PC EXPLORER + MOBILE CAMPRO) ================= */
+    let longPressTimer = null;
+    let longPressTriggered = false;
+
+    function onItemTouchStart(e, idx) {
+      longPressTriggered = false;
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(function () {
+        longPressTriggered = true;
+        if (navigator.vibrate) navigator.vibrate(18);
+        STATE.selectMode = true;
+        const item = STATE.allItems[idx];
+        if (item) STATE.selectedIds.add(item.id);
+        STATE.lastClickedIndex = idx;
+        updateSelectModeButton();
+        renderExplorer();
+        updateBatchDock();
+      }, 450);
+    }
+
+    function onItemTouchEnd() {
+      clearTimeout(longPressTimer);
+    }
+
+    function toggleSelectMode() {
+      STATE.selectMode = !STATE.selectMode;
+      if (!STATE.selectMode) STATE.selectedIds.clear();
+      updateSelectModeButton();
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function updateSelectModeButton() {
+      const btn = document.getElementById('btnSelectMode');
+      btn.classList.toggle('btn-active', STATE.selectMode);
+      btn.textContent = STATE.selectMode ? '✓ 선택 중' : '☑ 선택';
+    }
+
+    function toggleItemSelect(idx) {
+      const item = STATE.allItems[idx];
+      if (!item) return;
+      if (STATE.selectedIds.has(item.id)) STATE.selectedIds.delete(item.id);
+      else STATE.selectedIds.add(item.id);
+      STATE.lastClickedIndex = idx;
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function onItemClick(e, idx) {
+      closeContextMenu();
+      if (longPressTriggered) { longPressTriggered = false; return; }
+      const item = STATE.allItems[idx];
+      if (!item) return;
+
+      const isMobile = window.innerWidth <= 780;
+
+      if (STATE.selectMode) {
+        toggleItemSelect(idx);
+        return;
+      }
+
+      if (e.shiftKey && STATE.lastClickedIndex !== -1) {
+        const start = Math.min(STATE.lastClickedIndex, idx);
+        const end = Math.max(STATE.lastClickedIndex, idx);
+        if (!e.ctrlKey && !e.metaKey) STATE.selectedIds.clear();
+        for (let i = start; i <= end; i++) {
+          STATE.selectedIds.add(STATE.allItems[i].id);
+        }
+        renderExplorer();
+        updateBatchDock();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey) {
+        toggleItemSelect(idx);
+        return;
+      }
+
+      // Mobile single tap opens directly when not in selectMode (CamPro feel!)
+      if (isMobile) {
+        openItemByIndex(idx);
+        return;
+      }
+
+      // PC Explorer single click selects item
+      STATE.selectedIds.clear();
+      STATE.selectedIds.add(item.id);
+      STATE.lastClickedIndex = idx;
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function onItemDblClick(e, idx) {
+      e.preventDefault();
+      if (STATE.selectMode) return;
+      openItemByIndex(idx);
+    }
+
+    function toggleSelectAll() {
+      if (STATE.selectedIds.size === STATE.allItems.length && STATE.allItems.length > 0) {
+        STATE.selectedIds.clear();
+      } else {
+        STATE.allItems.forEach(function (it) { STATE.selectedIds.add(it.id); });
+      }
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function clearSelection() {
+      STATE.selectedIds.clear();
+      STATE.selectMode = false;
+      STATE.lastClickedIndex = -1;
+      updateSelectModeButton();
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function getSelectedItems() {
+      return STATE.allItems.filter(function (it) { return STATE.selectedIds.has(it.id); });
+    }
+
+    function updateBatchDock() {
+      const items = getSelectedItems();
+      const dock = document.getElementById('batchDock');
+      const count = items.length;
+      if (count === 0) {
+        dock.classList.remove('visible');
+        return;
+      }
+      document.getElementById('batchCountBadge').textContent = count + '개 선택';
+      const hasFiles = items.some(function (it) { return !it.isFolder; });
+      const hasWritableRoot = STATE.user && Object.keys(STATE.user.roots || {}).some(function (k) { return STATE.user.roots[k].canEdit; });
+
+      document.getElementById('dockMove').style.display = STATE.canEdit ? '' : 'none';
+      document.getElementById('dockCut').style.display = STATE.canEdit ? '' : 'none';
+      document.getElementById('dockCopy').style.display = hasWritableRoot ? '' : 'none';
+      document.getElementById('dockDownload').style.display = count > 0 ? '' : 'none';
+      const hasFolders = items.some(function (it) { return !!it.isFolder; });
+      const hasSubmittedFolders = items.some(function (it) { return isSubmittedFolder(it); });
+      const hasUnsubmittedFolders = items.some(function (it) { return !!it.isFolder && !isSubmittedFolder(it); });
+      document.getElementById('dockReviewSubmit').style.display = (STATE.rootKey === 'photo' && STATE.canEdit && hasUnsubmittedFolders) ? '' : 'none';
+      document.getElementById('dockReviewCancel').style.display = (STATE.rootKey === 'photo' && STATE.canEdit && hasSubmittedFolders) ? '' : 'none';
+      document.getElementById('dockRename').style.display = (STATE.canEdit && count === 1) ? '' : 'none';
+      document.getElementById('dockDelete').style.display = STATE.canEdit ? '' : 'none';
+      dock.classList.add('visible');
+    }
+
+    /* ================= OPEN / PREVIEW / DOWNLOAD / EDIT ================= */
+    function openItemByIndex(idx) {
+      const item = STATE.allItems[idx];
+      if (!item) return;
+      if (item.isFolder) {
+        loadFolder(STATE.rootKey, item.id);
+      } else {
+        openPreview(item);
+      }
+    }
+
+    function openPreview(item) {
+      document.getElementById('previewTitle').textContent = item.name;
+      document.getElementById('previewFrame').src = item.previewUrl || item.webUrl;
+      document.getElementById('btnPreviewDownload').onclick = function () { triggerDirectDownload(item); };
+      openModal('previewModal');
+    }
+
+    function triggerDirectDownload(item) {
+      if (!item || item.isFolder) return;
+      const a = document.createElement('a');
+      a.href = item.downloadUrl || item.webUrl;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function downloadSingleFile(idx) {
+      const item = STATE.allItems[idx];
+      if (item) triggerDirectDownload(item);
+    }
+
+    let pendingDownloadItems = null;
+
+    function isHybridPcApp() {
+      return !!(window.pywebview && window.pywebview.api);
+    }
+
+    function supportsDirectFolderSave() {
+      return isHybridPcApp() || typeof window.showDirectoryPicker === 'function';
+    }
+
+    window.onNativeTransferProgress = function (pct, statusText, detailText) {
+      updateTransferProgress(pct, statusText, Math.round(pct || 0) + '%', detailText || '');
+    };
+
+    async function startNativePcFolderSave(items) {
+      if (!isHybridPcApp()) { startDirectFolderDownload(items); return; }
+      const payloadItems = items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; });
+      openTransferProgress('📁 내 PC 폴더에 초고속 직접 저장', '저장할 PC 폴더를 선택해 주세요...');
+      try {
+        const res = await window.pywebview.api.save_items_to_pc_folder(STATE.sessionToken, payloadItems);
+        closeModal('transferProgressModal');
+        if (res && res.cancelled) return;
+        if (res && res.ok) {
+          showToast('✅ "' + res.destDir + '"에 ' + (res.okCount || 0) + '개 파일 원본 그대로 저장 완료!');
+        } else {
+          showToast('PC 저장 실패: ' + ((res && res.error) || '알 수 없는 오류'));
+        }
+      } catch (err) {
+        closeModal('transferProgressModal');
+        showToast('PC 저장 오류: ' + (err.message || err));
+      }
+    }
+
+    async function startNativeExplorerCopy(items, openExplorer) {
+      if (!isHybridPcApp()) { startDirectFolderDownload(items); return; }
+      const payloadItems = items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; });
+      openTransferProgress('📋 윈도우 탐색기 복사 준비 중...', '폴더 파일을 초고속으로 가져오고 있습니다...');
+      try {
+        const res = await window.pywebview.api.copy_items_for_explorer_paste(STATE.sessionToken, payloadItems, !!openExplorer);
+        closeModal('transferProgressModal');
+        if (res && res.ok) {
+          showToast('✅ 탐색기 복사 완료! 원하는 윈도우 폴더에서 Ctrl+V로 붙여넣으세요. (' + (res.okCount || 0) + '개 파일)');
+        } else {
+          showToast('탐색기 복사 실패: ' + ((res && res.error) || '알 수 없는 오류'));
+        }
+      } catch (err) {
+        closeModal('transferProgressModal');
+        showToast('탐색기 복사 오류: ' + (err.message || err));
+      }
+    }
+
+    function promptOrStartFolderDownload(items) {
+      if (!items || !items.length) return;
+      if (supportsDirectFolderSave()) {
+        pendingDownloadItems = items;
+        const label = items.length === 1
+          ? ('"' + items[0].name + '" 폴더를 어디에 저장할까요?')
+          : ('선택한 ' + items.length + '개 항목을 어디에 저장할까요?');
+        document.getElementById('downloadChoiceDesc').textContent = label;
+        const expBtn = document.getElementById('btnChoiceExplorerCopy');
+        if (expBtn) expBtn.style.display = isHybridPcApp() ? 'flex' : 'none';
+        openModal('downloadChoiceModal');
+      } else {
+        startZipDownload(items);
+      }
+    }
+
+    function confirmDownloadChoice(mode) {
+      const items = pendingDownloadItems;
+      pendingDownloadItems = null;
+      closeModal('downloadChoiceModal');
+      if (!items || !items.length) return;
+      if (mode === 'explorer_copy') {
+        startNativeExplorerCopy(items, true);
+      } else if (mode === 'folder') {
+        if (isHybridPcApp()) startNativePcFolderSave(items);
+        else startDirectFolderDownload(items);
+      } else {
+        startZipDownload(items);
+      }
+    }
+
+    function downloadSingleFolder(idx) {
+      const item = STATE.allItems[idx];
+      if (!item || !item.isFolder) return;
+      promptOrStartFolderDownload([item]);
+    }
+
+    function handleBatchDownloadFilesOnly() {
+      const files = getSelectedItems().filter(function (it) { return !it.isFolder; });
+      if (!files.length) { showToast('다운로드할 파일을 선택해 주세요.'); return; }
+      files.forEach(function (f, i) {
+        setTimeout(function () { triggerDirectDownload(f); }, i * 320);
+      });
+      showToast(files.length + '개 파일 다운로드를 시작합니다.');
+    }
+
+    function handleBatchDownload() {
+      const items = getSelectedItems();
+      if (!items.length) { showToast('다운로드할 파일 또는 폴더를 선택해 주세요.'); return; }
+      const hasFolder = items.some(function (it) { return !!it.isFolder; });
+      if (hasFolder) {
+        promptOrStartFolderDownload(items);
+        return;
+      }
+      if (items.length === 1) {
+        triggerDirectDownload(items[0]);
+        return;
+      }
+      handleBatchDownloadFilesOnly();
+    }
+
+    /* ================= v5.6 TRANSFER PROGRESS & FOLDER ZIP DOWNLOAD ================= */
+    let activeTransferCancelled = false;
+
+    function openTransferProgress(title, statusText) {
+      activeTransferCancelled = false;
+      document.getElementById('transferModalTitle').textContent = title || '작업 진행 중...';
+      document.getElementById('transferStatusText').textContent = statusText || '준비 중...';
+      document.getElementById('transferProgressFill').style.width = '0%';
+      document.getElementById('transferProgressCount').textContent = '';
+      document.getElementById('transferProgressPct').textContent = '0%';
+      const curEl = document.getElementById('transferCurrentFile');
+      curEl.style.display = 'none';
+      curEl.textContent = '';
+      const cancelBtn = document.getElementById('btnTransferCancel');
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = '취소';
+      openModal('transferProgressModal');
+    }
+
+    function updateTransferProgress(pct, statusText, countText, currentFileText) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+      document.getElementById('transferProgressFill').style.width = clamped + '%';
+      document.getElementById('transferProgressPct').textContent = clamped + '%';
+      if (statusText !== undefined && statusText !== null) {
+        document.getElementById('transferStatusText').textContent = statusText;
+      }
+      if (countText !== undefined && countText !== null) {
+        document.getElementById('transferProgressCount').textContent = countText;
+      }
+      const curEl = document.getElementById('transferCurrentFile');
+      if (currentFileText) {
+        curEl.style.display = '';
+        curEl.textContent = currentFileText;
+      } else if (currentFileText === '') {
+        curEl.style.display = 'none';
+      }
+    }
+
+    function cancelActiveTransfer() {
+      activeTransferCancelled = true;
+      const cancelBtn = document.getElementById('btnTransferCancel');
+      cancelBtn.disabled = true;
+      cancelBtn.textContent = '취소 중...';
+      document.getElementById('transferStatusText').textContent = '작업을 취소하고 있습니다...';
+    }
+
+    function loadJsZipIfNeeded() {
+      if (typeof JSZip !== 'undefined') return Promise.resolve(window.JSZip);
+      return new Promise(function (resolve, reject) {
+        const s = document.createElement('script');
+        s.src = 'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js';
+        s.onload = function () {
+          if (typeof JSZip !== 'undefined') resolve(window.JSZip);
+          else reject(new Error('ZIP 압축 라이브러리를 불러오지 못했습니다.'));
+        };
+        s.onerror = function () { reject(new Error('ZIP 압축 라이브러리 로드 실패 (네트워크 확인 필요)')); };
+        document.head.appendChild(s);
+      });
+    }
+
+    function base64ToUint8Array(b64) {
+      const bin = atob(b64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    function buildDownloadBatches(files) {
+      const MAX_BATCH_COUNT = 6;
+      const MAX_BATCH_BYTES = 8 * 1024 * 1024;
+      const batches = [];
+      let cur = [];
+      let curBytes = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const sz = Number(f.size || 0);
+        if (cur.length > 0 && (cur.length >= MAX_BATCH_COUNT || curBytes + sz > MAX_BATCH_BYTES)) {
+          batches.push(cur);
+          cur = [];
+          curBytes = 0;
+        }
+        cur.push(f);
+        curBytes += sz;
+      }
+      if (cur.length > 0) batches.push(cur);
+      return batches;
+    }
+
+    async function runFastBatchedDownload(files, onFileReady, onProgress) {
+      const total = files.length;
+      const batches = buildDownloadBatches(files);
+      const CONCURRENCY = 3;
+      let batchCursor = 0;
+      let done = 0;
+      let okCount = 0;
+      const largeFiles = [];
+      const failedFiles = [];
+
+      async function worker() {
+        while (batchCursor < batches.length && !activeTransferCancelled) {
+          const batch = batches[batchCursor++];
+          const fileMap = {};
+          const reqFiles = batch.map(function (f) {
+            fileMap[f.id] = f;
+            return { id: f.id, name: f.name };
+          });
+          onProgress(done, total, '⚡ ' + batch.length + '개 파일 동시 수신 중... (' + batch[0].name + ')');
+          try {
+            const resp = await callApi('getFilesBatchForZip', { files: reqFiles });
+            if (activeTransferCancelled) return;
+            const resList = (resp && resp.results) || [];
+            for (let i = 0; i < resList.length; i++) {
+              if (activeTransferCancelled) return;
+              const r = resList[i];
+              const meta = fileMap[r.id];
+              if (!meta) continue;
+              if (r.mode === 'base64' && r.base64 !== undefined) {
+                await onFileReady(meta, base64ToUint8Array(r.base64));
+                okCount++;
+              } else if (r.mode === 'url' && r.downloadUrl) {
+                largeFiles.push({ name: meta.name, downloadUrl: r.downloadUrl });
+              } else {
+                failedFiles.push(meta.name);
+              }
+              done++;
+              onProgress(done, total, '📄 ' + meta.path);
+            }
+          } catch (err) {
+            // 배치 실패 시 단건 폴백
+            for (let i = 0; i < batch.length; i++) {
+              if (activeTransferCancelled) return;
+              const f = batch[i];
+              try {
+                const r = await callApi('getFileBlobForZip', { fileId: f.id });
+                if (r && r.mode === 'base64' && r.base64 !== undefined) {
+                  await onFileReady(f, base64ToUint8Array(r.base64));
+                  okCount++;
+                } else if (r && r.mode === 'url' && r.downloadUrl) {
+                  largeFiles.push({ name: f.name, downloadUrl: r.downloadUrl });
+                } else {
+                  failedFiles.push(f.name);
+                }
+              } catch (e2) {
+                failedFiles.push(f.name);
+              }
+              done++;
+              onProgress(done, total, '📄 ' + f.path);
+            }
+          }
+        }
+      }
+
+      const workers = [];
+      for (let w = 0; w < Math.min(CONCURRENCY, Math.max(1, batches.length)); w++) {
+        workers.push(worker());
+      }
+      await Promise.all(workers);
+      return { okCount: okCount, largeFiles: largeFiles, failedFiles: failedFiles };
+    }
+
+    async function ensureLocalDirHandle(rootHandle, relDirPath, dirCache) {
+      if (!relDirPath) return rootHandle;
+      if (dirCache[relDirPath]) return dirCache[relDirPath];
+      const parts = relDirPath.split('/').filter(Boolean);
+      let cur = rootHandle;
+      let acc = '';
+      for (let i = 0; i < parts.length; i++) {
+        acc = acc ? (acc + '/' + parts[i]) : parts[i];
+        if (dirCache[acc]) {
+          cur = dirCache[acc];
+        } else {
+          cur = await cur.getDirectoryHandle(parts[i], { create: true });
+          dirCache[acc] = cur;
+        }
+      }
+      return cur;
+    }
+
+    async function startDirectFolderDownload(items) {
+      if (!items || !items.length) return;
+      if (!supportsDirectFolderSave()) {
+        startZipDownload(items);
+        return;
+      }
+
+      let rootDirHandle;
+      try {
+        rootDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showToast('폴더 선택을 열 수 없어 초고속 ZIP 다운로드로 전환합니다.');
+        startZipDownload(items);
+        return;
+      }
+
+      openTransferProgress('📁 내 PC 폴더에 바로 저장', '폴더 내부 파일 목록을 빠르게 스캔 중...');
+      try {
+        const payloadItems = items.map(function (it) {
+          return { id: it.id, name: it.name, isFolder: !!it.isFolder };
+        });
+        const manifest = await callApi('listItemsForDownload', { items: payloadItems });
+        if (activeTransferCancelled) {
+          closeModal('transferProgressModal');
+          showToast('저장이 취소되었습니다.');
+          return;
+        }
+
+        const files = manifest.files || [];
+        const emptyFolders = manifest.emptyFolders || [];
+        if (!files.length && !emptyFolders.length) {
+          closeModal('transferProgressModal');
+          showToast('저장할 파일이 없는 빈 폴더입니다.');
+          return;
+        }
+
+        const dirCache = {};
+        for (let i = 0; i < emptyFolders.length; i++) {
+          await ensureLocalDirHandle(rootDirHandle, emptyFolders[i], dirCache);
+        }
+
+        const total = files.length;
+        updateTransferProgress(8, '⚡ 초고속 병렬 저장 중...', '0 / ' + total + ' 파일 (' + formatBytes(manifest.totalSize || 0) + ')', '');
+
+        const result = await runFastBatchedDownload(
+          files,
+          async function (meta, bytes) {
+            const slashIdx = meta.path.lastIndexOf('/');
+            const dirPath = slashIdx > 0 ? meta.path.slice(0, slashIdx) : '';
+            const fileName = slashIdx > 0 ? meta.path.slice(slashIdx + 1) : meta.path;
+            const targetDir = await ensureLocalDirHandle(rootDirHandle, dirPath, dirCache);
+            const fh = await targetDir.getFileHandle(fileName, { create: true });
+            const writable = await fh.createWritable();
+            await writable.write(bytes);
+            await writable.close();
+          },
+          function (done, tot, label) {
+            updateTransferProgress(
+              8 + (done / Math.max(1, tot)) * 92,
+              '⚡ PC 폴더에 원본 파일 바로 저장 중...',
+              done + ' / ' + tot + ' 파일',
+              label
+            );
+          }
+        );
+
+        closeModal('transferProgressModal');
+        if (activeTransferCancelled) {
+          showToast('저장이 취소되었습니다. (완료된 ' + result.okCount + '개 파일은 저장됨)');
+          return;
+        }
+
+        let msg = '✅ 선택한 PC 폴더에 ' + result.okCount + '개 파일 원본 그대로 저장 완료!';
+        if (manifest.truncated) msg += ' · 500개 제한으로 일부 생략';
+        if (result.failedFiles.length) msg += ' · 실패 ' + result.failedFiles.length + '건';
+        showToast(msg);
+
+        if (result.largeFiles.length > 0) {
+          result.largeFiles.forEach(function (lf, i) {
+            setTimeout(function () { triggerDirectDownload(lf); }, (i + 1) * 400);
+          });
+          setTimeout(function () {
+            showToast('28MB 초과 대용량 파일 ' + result.largeFiles.length + '개는 별도 다운로드됩니다.');
+          }, 1200);
+        }
+      } catch (err) {
+        closeModal('transferProgressModal');
+        showToast('PC 폴더 저장 실패: ' + (err.message || err));
+      }
+    }
+
+    async function startZipDownload(items) {
+      if (!items || !items.length) return;
+      openTransferProgress('🗜️ 초고속 폴더 ZIP 다운로드', '폴더 내부 파일 목록을 빠르게 스캔 중...');
+      try {
+        const JSZipCtor = await loadJsZipIfNeeded();
+        const payloadItems = items.map(function (it) {
+          return { id: it.id, name: it.name, isFolder: !!it.isFolder };
+        });
+        const manifest = await callApi('listItemsForDownload', { items: payloadItems });
+        if (activeTransferCancelled) {
+          closeModal('transferProgressModal');
+          showToast('다운로드가 취소되었습니다.');
+          return;
+        }
+
+        const files = manifest.files || [];
+        const emptyFolders = manifest.emptyFolders || [];
+        if (!files.length && !emptyFolders.length) {
+          closeModal('transferProgressModal');
+          showToast('다운로드할 파일이 없는 빈 폴더입니다.');
+          return;
+        }
+
+        const zip = new JSZipCtor();
+        emptyFolders.forEach(function (ef) { zip.folder(ef); });
+
+        const total = files.length;
+        updateTransferProgress(8, '⚡ 초고속 병렬 다운로드 중...', '0 / ' + total + ' 파일 (' + formatBytes(manifest.totalSize || 0) + ')', '');
+
+        const result = await runFastBatchedDownload(
+          files,
+          async function (meta, bytes) {
+            zip.file(meta.path, bytes, { compression: 'STORE' });
+          },
+          function (done, tot, label) {
+            updateTransferProgress(
+              8 + (done / Math.max(1, tot)) * 84,
+              '⚡ 초고속 병렬 다운로드 중...',
+              done + ' / ' + tot + ' 파일',
+              label
+            );
+          }
+        );
+
+        if (activeTransferCancelled) {
+          closeModal('transferProgressModal');
+          showToast('다운로드가 취소되었습니다.');
+          return;
+        }
+
+        if (result.okCount === 0 && emptyFolders.length === 0) {
+          closeModal('transferProgressModal');
+          if (result.largeFiles.length > 0) {
+            result.largeFiles.forEach(function (lf, i) {
+              setTimeout(function () { triggerDirectDownload(lf); }, i * 320);
+            });
+            showToast('28MB 초과 대용량 파일 ' + result.largeFiles.length + '개를 개별 다운로드합니다.');
+          } else {
+            showToast('다운로드할 수 있는 파일이 없습니다.');
+          }
+          return;
+        }
+
+        updateTransferProgress(94, 'ZIP 패키징 중 (초고속 무압축)...', result.okCount + '개 파일 묶는 중', manifest.zipName);
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = manifest.zipName || 'AuDoc_다운로드.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 60000);
+
+        closeModal('transferProgressModal');
+
+        let msg = '✅ "' + (manifest.zipName || '다운로드.zip') + '" 저장 완료 (' + result.okCount + '개 파일)';
+        if (manifest.truncated) msg += ' · 500개 제한으로 일부 생략됨';
+        if (result.failedFiles.length) msg += ' · 실패 ' + result.failedFiles.length + '건';
+        showToast(msg);
+
+        if (result.largeFiles.length > 0) {
+          result.largeFiles.forEach(function (lf, i) {
+            setTimeout(function () { triggerDirectDownload(lf); }, (i + 1) * 400);
+          });
+          setTimeout(function () {
+            showToast('28MB 초과 대용량 파일 ' + result.largeFiles.length + '개는 별도 다운로드됩니다.');
+          }, 1200);
+        }
+      } catch (err) {
+        closeModal('transferProgressModal');
+        showToast('ZIP 다운로드 실패: ' + (err.message || err));
+      }
+    }
+
+    async function openTextEditor(item) {
+      showToast('텍스트 파일을 불러오는 중...');
+      try {
+        const data = await callApi('getFileText', { fileId: item.id });
+        STATE.editorFileId = item.id;
+        document.getElementById('editorTitle').textContent = '📝 ' + (data.name || item.name);
+        document.getElementById('editorTextarea').value = data.content || '';
+        openModal('editorModal');
+      } catch (err) {
+        showToast('오류: ' + err.message);
+      }
+    }
+
+    async function handleSaveEditor() {
+      if (!STATE.editorFileId) return;
+      const btn = document.getElementById('btnSaveEditor');
+      btn.disabled = true;
+      btn.textContent = '저장 중...';
+      try {
+        await callApi('saveFileText', {
+          fileId: STATE.editorFileId,
+          content: document.getElementById('editorTextarea').value
+        });
+        closeModal('editorModal');
+        showToast('파일이 저장되었습니다.');
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('저장 실패: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 저장';
+      }
+    }
+
+    /* ================= CREATE / UPLOAD / REPLACE / RENAME / DELETE ================= */
+    async function handleNewFolder() {
+      const name = prompt('새 폴더 이름을 입력하세요:');
+      if (!name || !name.trim()) return;
+      try {
+        await callApi('createFolder', { parentId: STATE.currentFolderId, folderName: name.trim() });
+        showToast('새 폴더가 생성되었습니다.');
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('폴더 생성 실패: ' + err.message);
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function () {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx !== -1 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = function () { reject(new Error('파일을 읽지 못했습니다.')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFileUpload(fileList) {
+      if (!STATE.canEdit) { showToast('이 폴더에는 업로드 권한이 없습니다.'); return; }
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      showToast(files.length + '개 파일 업로드 중...');
+      let okCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (f.size > 25 * 1024 * 1024) {
+          showToast(f.name + ': 25MB 초과 파일은 건너뜁니다.');
+          continue;
+        }
+        try {
+          const b64 = await fileToBase64(f);
+          await callApi('uploadFile', {
+            folderId: STATE.currentFolderId,
+            fileName: f.name,
+            mimeType: f.type || 'application/octet-stream',
+            base64Data: b64
+          });
+          okCount++;
+        } catch (err) {
+          showToast(f.name + ' 업로드 실패: ' + err.message);
+        }
+      }
+      if (okCount > 0) {
+        showToast(okCount + '개 파일이 업로드되었습니다.');
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      }
+    }
+
+    function startReplaceFile(item) {
+      STATE.replaceTargetFileId = item.id;
+      document.getElementById('replaceInput').click();
+    }
+
+    async function handleReplaceFileSelected(file) {
+      if (!file || !STATE.replaceTargetFileId) return;
+      showToast('파일 교체 업로드 중...');
+      try {
+        const b64 = await fileToBase64(file);
+        await callApi('uploadFile', {
+          folderId: STATE.currentFolderId,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          base64Data: b64,
+          replaceFileId: STATE.replaceTargetFileId
+        });
+        showToast('파일이 새 버전으로 교체되었습니다.');
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('파일 교체 실패: ' + err.message);
+      } finally {
+        STATE.replaceTargetFileId = null;
+      }
+    }
+
+    /* ================= REVIEW COMPLETE SUBMIT (검토완료 제출) & PHOTO COUNT BADGE ================= */
+    const INSPECTION_FOLDER_RE = /^.+_[유성정현]+(?:$|_|\d)/;
+    const REVIEW_SUFFIX_RE = /_(mc|fc|pc)$/i;
+    const COMPLETED_PREFIX_RE = /^A-/i;
+
+    function isSubmittedFolder(item) {
+      if (!item || !item.isFolder) return false;
+      const name = String(item.name || '').trim();
+      return !COMPLETED_PREFIX_RE.test(name) && REVIEW_SUFFIX_RE.test(name);
+    }
+
+    function renderFolderBadgesHtml(item) {
+      if (!item || !item.isFolder) return '';
+      let out = '';
+      if (typeof item.photoCount === 'number') {
+        out += '<span class="photo-count-badge' + (item.photoCount === 0 ? ' zero' : '') + '">[' + item.photoCount + ']</span>';
+      }
+      if (STATE.rootKey === 'photo') {
+        if (COMPLETED_PREFIX_RE.test(item.name)) {
+          out += '<span class="folder-status-tag done">✅ 서류완료</span>';
+        } else if (REVIEW_SUFFIX_RE.test(item.name)) {
+          out += '<span class="folder-status-tag pending">⏳ 제출됨</span>';
+        }
+      }
+      return out;
+    }
+
+    function generateRandomReviewSuffix() {
+      const prefixes = ['m', 'f', 'p'];
+      const first = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const second = 'c';
+      // 0: 대대(MC), 1: 소소(mc), 2: 소대(mC), 3: 대소(Mc)
+      const caseMode = Math.floor(Math.random() * 4);
+      const c1 = (caseMode === 0 || caseMode === 3) ? first.toUpperCase() : first.toLowerCase();
+      const c2 = (caseMode === 0 || caseMode === 2) ? second.toUpperCase() : second.toLowerCase();
+      return '_' + c1 + c2;
+    }
+
+    function handleReviewSubmitClick(explicitItems) {
+      if (STATE.rootKey !== 'photo' || !STATE.canEdit) {
+        showToast('사진공유폴더의 편집 가능한 위치에서만 검토완료 제출을 사용할 수 있습니다.');
+        return;
+      }
+      const items = Array.isArray(explicitItems) ? explicitItems : getSelectedItems();
+      if (!items.length) {
+        showToast('검토완료 제출할 점검 폴더(예: 하위기업명_유_날짜)를 먼저 선택해 주세요.');
+        return;
+      }
+      const nonFolder = items.find(function (it) { return !it.isFolder; });
+      if (nonFolder) {
+        showToast('파일은 제출할 수 없습니다. 점검 폴더만 선택해 주세요.');
+        return;
+      }
+
+      const targets = [];
+      for (let i = 0; i < items.length; i++) {
+        const folder = items[i];
+        const name = String(folder.name || '').trim();
+        if (COMPLETED_PREFIX_RE.test(name)) {
+          alert('"' + name + '" 폴더는 이미 서류 생성이 완료된 폴더(A-)입니다.\n\n연속해서 같은 서류를 작성할 경우 과다 요금이 청구될 수 있습니다.\n재작성이 필요한 경우 관리자에게 문의해 주세요.');
+          return;
+        }
+        if (REVIEW_SUFFIX_RE.test(name)) {
+          showToast('"' + name + '" 폴더는 이미 검토완료 제출된 상태입니다.');
+          return;
+        }
+        if (!INSPECTION_FOLDER_RE.test(name)) {
+          alert('"' + name + '" 폴더는 검토완료 제출 대상 형식이 아닙니다.\n\n반드시 "하위기업명_점검유형(유·성·정·현 중 1자 이상)" 형식의 폴더를 선택해 주세요.\n(예: 광교유시티_유_261228, 광교유시티_현_261228)');
+          return;
+        }
+        const suffix = generateRandomReviewSuffix();
+        targets.push({
+          id: folder.id,
+          oldName: name,
+          newName: name + suffix,
+          suffix: suffix
+        });
+      }
+
+      STATE.pendingReviewTargets = targets;
+      const listEl = document.getElementById('reviewTargetList');
+      listEl.innerHTML = targets.map(function (t) {
+        return '<div class="review-target-row">' +
+          '<span class="old-name">📁 ' + escapeHtml(t.oldName) + '</span>' +
+          '<span class="arrow">→</span>' +
+          '<span class="new-name">📁 ' + escapeHtml(t.newName) + '</span>' +
+          '</div>';
+      }).join('');
+      openModal('reviewSubmitModal');
+    }
+
+    async function confirmReviewSubmit() {
+      const targets = STATE.pendingReviewTargets || [];
+      if (!targets.length) { closeModal('reviewSubmitModal'); return; }
+      const btn = document.getElementById('btnConfirmReviewSubmit');
+      btn.disabled = true;
+      btn.textContent = '제출 처리 중...';
+      let okCount = 0;
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          await callApi('renameItem', { itemId: t.id, isFolder: true, newName: t.newName });
+          okCount++;
+        }
+        closeModal('reviewSubmitModal');
+        STATE.pendingReviewTargets = [];
+        clearSelection();
+        showToast('✅ ' + okCount + '개 폴더 검토완료 제출이 완료되었습니다.');
+        invalidateFolderCache();
+        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('검토완료 제출 실패: ' + err.message);
+        if (String(err.message || '').indexOf('이미 서류 생성이 완료') !== -1) {
+          closeModal('reviewSubmitModal');
+          STATE.pendingReviewTargets = [];
+          clearSelection();
+          invalidateFolderCache();
+          loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✅ 확인 및 검토완료 제출';
+      }
+    }
+
+    function handleReviewCancelClick(explicitItems) {
+      if (STATE.rootKey !== 'photo' || !STATE.canEdit) {
+        showToast('사진공유폴더의 편집 가능한 위치에서만 제출 취소를 사용할 수 있습니다.');
+        return;
+      }
+      const items = Array.isArray(explicitItems) ? explicitItems : getSelectedItems();
+      if (!items.length) {
+        showToast('제출 취소할 "제출됨" 상태의 점검 폴더를 먼저 선택해 주세요.');
+        return;
+      }
+      const nonFolder = items.find(function (it) { return !it.isFolder; });
+      if (nonFolder) {
+        showToast('파일은 제출 취소할 수 없습니다. 제출됨 상태의 폴더만 선택해 주세요.');
+        return;
+      }
+
+      const targets = [];
+      for (let i = 0; i < items.length; i++) {
+        const folder = items[i];
+        const name = String(folder.name || '').trim();
+        if (COMPLETED_PREFIX_RE.test(name)) {
+          alert('"' + name + '" 폴더는 이미 서류 생성이 완료된 폴더(A-)이므로 제출 취소할 수 없습니다.\n필요 시 관리자에게 문의해 주세요.');
+          return;
+        }
+        if (!REVIEW_SUFFIX_RE.test(name)) {
+          showToast('"' + name + '" 폴더는 제출됨 상태가 아닙니다.');
+          return;
+        }
+        const newName = name.replace(REVIEW_SUFFIX_RE, '').trim();
+        if (!newName) {
+          showToast('"' + name + '" 폴더명을 복원할 수 없습니다.');
+          return;
+        }
+        targets.push({
+          id: folder.id,
+          oldName: name,
+          newName: newName
+        });
+      }
+
+      STATE.pendingReviewCancelTargets = targets;
+      const listEl = document.getElementById('reviewCancelTargetList');
+      listEl.innerHTML = targets.map(function (t) {
+        return '<div class="review-target-row">' +
+          '<span class="old-name">📁 ' + escapeHtml(t.oldName) + '</span>' +
+          '<span class="arrow cancel">→</span>' +
+          '<span class="new-name cancel">📁 ' + escapeHtml(t.newName) + '</span>' +
+          '</div>';
+      }).join('');
+      openModal('reviewCancelModal');
+    }
+
+    async function confirmReviewCancel() {
+      const targets = STATE.pendingReviewCancelTargets || [];
+      if (!targets.length) { closeModal('reviewCancelModal'); return; }
+      const btn = document.getElementById('btnConfirmReviewCancel');
+      btn.disabled = true;
+      btn.textContent = '취소 처리 중...';
+      let okCount = 0;
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          await callApi('renameItem', { itemId: t.id, isFolder: true, newName: t.newName });
+          okCount++;
+        }
+        closeModal('reviewCancelModal');
+        STATE.pendingReviewCancelTargets = [];
+        clearSelection();
+        showToast('↩️ ' + okCount + '개 폴더의 검토완료 제출이 취소되었습니다.');
+        invalidateFolderCache();
+        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('제출 취소 실패: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '↩️ 확인 및 제출 취소';
+      }
+    }
+
+    async function handleRenameSelected() {
+      const items = getSelectedItems();
+      if (items.length !== 1) return;
+      const item = items[0];
+      const newName = prompt('새 이름을 입력하세요:', item.name);
+      if (!newName || !newName.trim() || newName.trim() === item.name) return;
+      try {
+        await callApi('renameItem', { itemId: item.id, isFolder: !!item.isFolder, newName: newName.trim() });
+        showToast('이름이 변경되었습니다.');
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast('이름 변경 실패: ' + err.message);
+      }
+    }
+
+    async function handleBatchDelete() {
+      const items = getSelectedItems();
+      if (!items.length) return;
+      const msg = items.length === 1
+        ? '"' + items[0].name + '" 항목을 휴지통으로 이동(삭제)하시겠습니까?'
+        : '선택한 ' + items.length + '개 항목을 휴지통으로 이동(삭제)하시겠습니까?';
+      if (!confirm(msg)) return;
+      const payload = items.map(function (it) { return { id: it.id, isFolder: !!it.isFolder }; });
+      const rollback = optimisticRemoveItems(items.map(function (it) { return it.id; }));
+      showToast('⚡ ' + items.length + '개 항목 삭제 중...');
+      try {
+        const data = await callApi('batchTrashItems', { items: payload });
+        showToast('✅ ' + (data.deletedCount || items.length) + '개 항목이 삭제되었습니다.');
+        if (items.some(function (it) { return it.isFolder; })) {
+          if (STATE.treeNodes[STATE.currentFolderId]) STATE.treeNodes[STATE.currentFolderId].loaded = false;
+          renderFolderTree();
+        }
+      } catch (err) {
+        rollback();
+        showToast('삭제 실패: ' + err.message);
+      }
+    }
+
+    /* ================= FAVORITES (즐겨찾기) ================= */
+    function getFavStorageKey() {
+      return 'audoc_favs_v4_' + ((STATE.user && STATE.user.email) || 'guest');
+    }
+
+    function loadFavorites() {
+      try {
+        const raw = localStorage.getItem(getFavStorageKey());
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveFavorites(list) {
+      try {
+        localStorage.setItem(getFavStorageKey(), JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function isFavorited(itemId) {
+      return loadFavorites().some(function (f) { return f.id === itemId; });
+    }
+
+    function toggleFavoriteItem(item) {
+      if (!item || !item.id) return;
+      let list = loadFavorites();
+      const idx = list.findIndex(function (f) { return f.id === item.id; });
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        showToast('즐겨찾기에서 제거되었습니다.');
+      } else {
+        list.unshift({
+          id: item.id,
+          name: item.name,
+          isFolder: !!item.isFolder,
+          rootKey: STATE.rootKey,
+          previewUrl: item.previewUrl || '',
+          downloadUrl: item.downloadUrl || '',
+          webUrl: item.webUrl || ''
+        });
+        if (list.length > 20) list = list.slice(0, 20);
+        showToast('⭐ 즐겨찾기에 추가되었습니다.');
+      }
+      saveFavorites(list);
+      renderFavoritesBar();
+      updateCurrentFolderFavBtn();
+      renderExplorer();
+    }
+
+    function toggleCurrentFolderFavorite() {
+      if (!STATE.currentFolderId) return;
+      const lastBc = STATE.breadcrumbs.length ? STATE.breadcrumbs[STATE.breadcrumbs.length - 1] : null;
+      toggleFavoriteItem({
+        id: STATE.currentFolderId,
+        name: lastBc ? lastBc.name : '폴더',
+        isFolder: true
+      });
+    }
+
+    function removeFavoriteById(itemId) {
+      const list = loadFavorites().filter(function (f) { return f.id !== itemId; });
+      saveFavorites(list);
+      renderFavoritesBar();
+      updateCurrentFolderFavBtn();
+      renderExplorer();
+    }
+
+    function openFavoriteById(itemId) {
+      const fav = loadFavorites().find(function (f) { return f.id === itemId; });
+      if (!fav) return;
+      if (fav.isFolder) {
+        STATE.rootKey = fav.rootKey || STATE.rootKey;
+        document.querySelectorAll('.root-tab').forEach(function (el) {
+          el.classList.toggle('active', el.getAttribute('data-root') === STATE.rootKey);
+        });
+        loadFolder(STATE.rootKey, fav.id);
+      } else {
+        openPreview(fav);
+      }
+    }
+
+    function updateCurrentFolderFavBtn() {
+      const btn = document.getElementById('btnFavCurrent');
+      if (!btn) return;
+      const fav = isFavorited(STATE.currentFolderId);
+      btn.textContent = fav ? '⭐ 즐겨찾기됨' : '☆ 즐겨찾기';
+      btn.classList.toggle('btn-soft', fav);
+    }
+
+    function renderFavoritesBar() {
+      const bar = document.getElementById('favBar');
+      if (!bar) return;
+      const list = loadFavorites();
+      if (!list.length) {
+        bar.classList.remove('active');
+        bar.innerHTML = '';
+        return;
+      }
+      let html = '<span class="fav-label">⭐ 즐겨찾기</span>';
+      list.forEach(function (f) {
+        html += '<span class="fav-chip" onclick="openFavoriteById(\'' + escapeHtml(f.id) + '\')" title="' + escapeHtml(f.name) + '">' +
+          '<span>' + (f.isFolder ? '📁' : '📄') + '</span>' +
+          '<span class="fav-chip-name">' + escapeHtml(f.name) + '</span>' +
+          '<button class="fav-chip-x" title="즐겨찾기 해제" onclick="event.stopPropagation(); removeFavoriteById(\'' + escapeHtml(f.id) + '\')">✕</button>' +
+          '</span>';
+      });
+      bar.innerHTML = html;
+      bar.classList.add('active');
+    }
+
+    /* ================= CLIPBOARD (COPY / CUT / PASTE) ================= */
+    function copySelectionToClipboard(mode) {
+      const items = getSelectedItems();
+      if (!items.length) return;
+      if (mode === 'cut' && !STATE.canEdit) {
+        showToast('읽기 전용 폴더에서는 잘라낼 수 없습니다. 복사를 이용해 주세요.');
+        return;
+      }
+      STATE.clipboard = {
+        mode: mode,
+        items: items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; })
+      };
+      renderClipboardBar();
+      renderExplorer();
+      showToast(items.length + '개 항목을 ' + (mode === 'cut' ? '잘라냈습니다. 대상 폴더에서 붙여넣기 하세요.' : '복사했습니다. 대상 폴더에서 붙여넣기 하세요.'));
+    }
+
+    function clearClipboard() {
+      STATE.clipboard = null;
+      renderClipboardBar();
+      renderExplorer();
+    }
+
+    function renderClipboardBar() {
+      const bar = document.getElementById('clipboardBar');
+      if (!STATE.clipboard || !STATE.clipboard.items.length) {
+        bar.classList.remove('active');
+        return;
+      }
+      const isCut = STATE.clipboard.mode === 'cut';
+      document.getElementById('clipboardText').textContent =
+        (isCut ? '✂️ ' : '📋 ') + STATE.clipboard.items.length + '개 항목 ' + (isCut ? '이동 대기 중' : '복사됨');
+      document.getElementById('btnPasteHere').style.display = STATE.canEdit ? '' : 'none';
+      bar.classList.add('active');
+    }
+
+    async function handlePasteHere() {
+      if (!STATE.clipboard || !STATE.clipboard.items.length) return;
+      if (!STATE.canEdit) { showToast('이 폴더에는 붙여넣기 권한이 없습니다.'); return; }
+      const isCut = STATE.clipboard.mode === 'cut';
+      const items = STATE.clipboard.items;
+      showToast(items.length + '개 항목 ' + (isCut ? '이동 중...' : '복사 중...'));
+      try {
+        const action = isCut ? 'batchMoveItems' : 'batchCopyItems';
+        const data = await callApi(action, { items: items, targetFolderId: STATE.currentFolderId });
+        if (isCut) STATE.clipboard = null;
+        renderClipboardBar();
+        showToast((isCut ? (data.movedCount || items.length) + '개 이동 완료!' : (data.copiedCount || items.length) + '개 복사 완료!'));
+        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      } catch (err) {
+        showToast((isCut ? '이동' : '복사') + ' 실패: ' + err.message);
+      }
+    }
+
+    /* ================= DESTINATION FOLDER PICKER MODAL ================= */
+    function openFolderPicker(mode) {
+      const items = getSelectedItems();
+      if (!items.length) return;
+      const editableRoots = Object.keys(STATE.user.roots || {}).filter(function (k) {
+        return STATE.user.roots[k].canEdit;
+      });
+      if (!editableRoots.length) { showToast('이동/복사할 수 있는 쓰기 가능 폴더가 없습니다.'); return; }
+
+      STATE.picker.mode = mode;
+      STATE.picker.items = items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; });
+      STATE.picker.rootKey = editableRoots.indexOf(STATE.rootKey) !== -1 ? STATE.rootKey : editableRoots[0];
+
+      document.getElementById('pickerTitle').textContent =
+        (mode === 'move' ? '📁 이동할 대상 폴더 선택 (' : '📑 복사할 대상 폴더 선택 (') + items.length + '개)';
+      document.getElementById('btnPickerConfirm').textContent =
+        mode === 'move' ? ('여기로 ' + items.length + '개 이동') : ('여기로 ' + items.length + '개 복사');
+
+      renderPickerRoots(editableRoots);
+      openModal('pickerModal');
+      loadPickerFolder(STATE.picker.rootKey, '');
+    }
+
+    function renderPickerRoots(editableRoots) {
+      const wrap = document.getElementById('pickerRoots');
+      const icons = { deploy: '📦', buyer: '🏢', photo: '📸' };
+      wrap.innerHTML = editableRoots.map(function (k) {
+        const active = k === STATE.picker.rootKey;
+        return '<button class="btn btn-sm ' + (active ? 'btn-active' : '') + '" onclick="switchPickerRoot(\'' + k + '\')">' +
+          (icons[k] || '📁') + ' ' + escapeHtml(STATE.user.roots[k].label) + '</button>';
+      }).join('');
+    }
+
+    function switchPickerRoot(rootKey) {
+      STATE.picker.rootKey = rootKey;
+      const editableRoots = Object.keys(STATE.user.roots || {}).filter(function (k) { return STATE.user.roots[k].canEdit; });
+      renderPickerRoots(editableRoots);
+      loadPickerFolder(rootKey, '');
+    }
+
+    async function loadPickerFolder(rootKey, folderId) {
+      const list = document.getElementById('pickerList');
+      list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);">불러오는 중...</div>';
+      try {
+        const data = await callApi('listSubfoldersForPicker', { rootKey: rootKey, folderId: folderId || '' });
+        STATE.picker.folderId = data.currentFolder ? data.currentFolder.id : '';
+        STATE.picker.breadcrumbs = data.breadcrumbs || [];
+        STATE.picker.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        renderPickerCrumbs();
+        renderPickerList();
+      } catch (err) {
+        list.innerHTML = '<div style="padding:20px;color:#b91c1c;">' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    function renderPickerCrumbs() {
+      const wrap = document.getElementById('pickerCrumbs');
+      wrap.innerHTML = STATE.picker.breadcrumbs.map(function (bc, idx) {
+        const isLast = idx === STATE.picker.breadcrumbs.length - 1;
+        return (idx > 0 ? '<span class="crumb-sep">›</span>' : '') +
+          '<span class="crumb' + (isLast ? ' current' : '') + '" ' +
+          (isLast ? '' : 'onclick="loadPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(bc.id) + '\')"') + '>' +
+          escapeHtml(bc.name) + '</span>';
+      }).join('');
+    }
+
+    function renderPickerList() {
+      const list = document.getElementById('pickerList');
+      const movingIds = new Set(STATE.picker.items.filter(function (x) { return x.isFolder; }).map(function (x) { return x.id; }));
+      const available = STATE.picker.folders.filter(function (f) { return !movingIds.has(f.id); });
+      if (!available.length) {
+        list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);font-size:13px;">하위 폴더가 없습니다. 현재 위치에 바로 저장할 수 있습니다.</div>';
+        return;
+      }
+      list.innerHTML = available.map(function (f) {
+        return '<div class="picker-row" onclick="loadPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(f.id) + '\')">' +
+          '<span>📁 ' + escapeHtml(f.name) + '</span><span style="color:var(--muted);font-size:12px;">열기 ›</span></div>';
+      }).join('');
+    }
+
+    async function handlePickerNewFolder() {
+      const name = prompt('현재 위치에 만들 새 폴더 이름:');
+      if (!name || !name.trim()) return;
+      try {
+        await callApi('createFolder', { parentId: STATE.picker.folderId, folderName: name.trim() });
+        loadPickerFolder(STATE.picker.rootKey, STATE.picker.folderId);
+      } catch (err) {
+        showToast('폴더 생성 실패: ' + err.message);
+      }
+    }
+
+    async function handlePickerConfirm() {
+      const btn = document.getElementById('btnPickerConfirm');
+      const isMove = STATE.picker.mode === 'move';
+      btn.disabled = true;
+      btn.textContent = isMove ? '이동 중...' : '복사 중...';
+      const pickedItems = STATE.picker.items.slice();
+      const destId = STATE.picker.folderId;
+      closeModal('pickerModal');
+      btn.disabled = false;
+      const rollback = isMove ? optimisticRemoveItems(pickedItems.map(function (it) { return it.id; })) : null;
+      if (!isMove) clearSelection();
+      showToast('⚡ ' + pickedItems.length + '개 항목 ' + (isMove ? '이동 중...' : '고속 복사 중...'));
+      try {
+        const action = isMove ? 'batchMoveItems' : 'batchCopyItems';
+        const data = await callApi(action, {
+          items: pickedItems,
+          targetFolderId: destId
+        });
+        showToast(isMove ? ('✅ ' + (data.movedCount || pickedItems.length) + '개 이동 완료!') : ('✅ ' + (data.copiedCount || pickedItems.length) + '개 복사 완료!'));
+        invalidateFolderCache([destId]);
+        if (!isMove && destId === STATE.currentFolderId) {
+          loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        }
+      } catch (err) {
+        if (rollback) rollback();
+        showToast((isMove ? '이동' : '복사') + ' 실패: ' + err.message);
+      }
+    }
+
+    /* ================= PC RIGHT-CLICK CONTEXT MENU ================= */
+    function onItemContextMenu(e, idx) {
+      e.preventDefault();
+      const item = STATE.allItems[idx];
+      if (!item) return;
+      if (!STATE.selectedIds.has(item.id)) {
+        STATE.selectedIds.clear();
+        STATE.selectedIds.add(item.id);
+        STATE.lastClickedIndex = idx;
+        renderExplorer();
+        updateBatchDock();
+      }
+      showContextMenu(e.clientX, e.clientY);
+    }
+
+    function openContextMenuAtButton(e, idx) {
+      const item = STATE.allItems[idx];
+      if (!item) return;
+      if (!STATE.selectedIds.has(item.id)) {
+        STATE.selectedIds.clear();
+        STATE.selectedIds.add(item.id);
+        STATE.lastClickedIndex = idx;
+        renderExplorer();
+        updateBatchDock();
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      showContextMenu(rect.right - 200, rect.bottom + 6);
+    }
+
+    function showContextMenu(x, y) {
+      const items = getSelectedItems();
+      if (!items.length) return;
+      const single = items.length === 1 ? items[0] : null;
+      const hasFiles = items.some(function (it) { return !it.isFolder; });
+      const hasWritableRoot = STATE.user && Object.keys(STATE.user.roots || {}).some(function (k) { return STATE.user.roots[k].canEdit; });
+
+      const rows = [];
+      if (single) {
+        rows.push({
+          label: single.isFolder ? '📂 폴더 열기' : '👁️ 미리보기',
+          hint: 'Enter',
+          fn: function () { single.isFolder ? loadFolder(STATE.rootKey, single.id) : openPreview(single); }
+        });
+        rows.push({
+          label: isFavorited(single.id) ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기 추가',
+          fn: function () { toggleFavoriteItem(single); }
+        });
+      }
+      if (items.length === 1 && single && single.isFolder) {
+        if (supportsDirectFolderSave()) {
+          rows.push({
+            label: '📁 내 PC 폴더에 원본 그대로 저장 (압축X)',
+            fn: function () { startDirectFolderDownload([single]); }
+          });
+        }
+        rows.push({
+          label: '🗜️ 폴더 통째로 ZIP 다운로드',
+          fn: function () { startZipDownload([single]); }
+        });
+      } else if (items.length === 1 && single && !single.isFolder) {
+        rows.push({
+          label: '⬇️ 다운로드',
+          fn: function () { triggerDirectDownload(single); }
+        });
+      } else if (items.length > 1) {
+        const hasAnyFolder = items.some(function (i) { return !!i.isFolder; });
+        if (hasAnyFolder) {
+          rows.push({
+            label: '🗜️ 선택 항목 ZIP 다운로드 (' + items.length + ')',
+            fn: function () { startZipDownload(items); }
+          });
+        } else {
+          rows.push({
+            label: '⬇️ 선택 파일 개별 다운로드 (' + items.length + ')',
+            fn: handleBatchDownloadFilesOnly
+          });
+          rows.push({
+            label: '🗜️ 선택 파일 ZIP 묶음 다운로드 (' + items.length + ')',
+            fn: function () { startZipDownload(items); }
+          });
+        }
+      }
+      if (single && !single.isFolder && STATE.canEdit && single.isTextEditable) {
+        rows.push({ label: '📝 텍스트 편집', fn: function () { openTextEditor(single); } });
+      }
+      if (single && !single.isFolder && STATE.canEdit) {
+        rows.push({ label: '🔄 파일 교체 업로드', fn: function () { startReplaceFile(single); } });
+      }
+
+      rows.push({ divider: true });
+
+      if (STATE.rootKey === 'photo' && STATE.canEdit && items.every(function (it) { return !!it.isFolder; })) {
+        const hasSub = items.some(function (it) { return isSubmittedFolder(it); });
+        const hasUnsub = items.some(function (it) { return !isSubmittedFolder(it); });
+        if (hasUnsub) {
+          rows.push({ label: '✅ 검토완료 제출', fn: function () { handleReviewSubmitClick(items); } });
+        }
+        if (hasSub) {
+          rows.push({ label: '↩️ 제출 취소', fn: function () { handleReviewCancelClick(items); } });
+        }
+      }
+      if (single && STATE.canEdit) {
+        rows.push({ label: '🏷️ 이름 변경', hint: 'F2', fn: handleRenameSelected });
+      }
+      if (hasWritableRoot) {
+        rows.push({ label: '📋 복사', hint: 'Ctrl+C', fn: function () { copySelectionToClipboard('copy'); } });
+      }
+      if (STATE.canEdit) {
+        rows.push({ label: '✂️ 잘라내기', hint: 'Ctrl+X', fn: function () { copySelectionToClipboard('cut'); } });
+        rows.push({ label: '📁 다른 폴더로 이동...', fn: function () { openFolderPicker('move'); } });
+      }
+      if (hasWritableRoot) {
+        rows.push({ label: '📑 다른 폴더로 복사...', fn: function () { openFolderPicker('copy'); } });
+      }
+      if (STATE.canEdit) {
+        rows.push({ divider: true });
+        rows.push({ label: '🗑️ 삭제 (휴지통)', hint: 'Del', danger: true, fn: handleBatchDelete });
+      }
+
+      const menu = document.getElementById('ctxMenu');
+      menu.innerHTML = '';
+      rows.forEach(function (r) {
+        if (r.divider) {
+          const d = document.createElement('div');
+          d.className = 'ctx-div';
+          menu.appendChild(d);
+          return;
+        }
+        const btn = document.createElement('button');
+        btn.className = 'ctx-item' + (r.danger ? ' danger' : '');
+        btn.innerHTML = '<span>' + r.label + '</span>' + (r.hint ? '<span class="hint">' + r.hint + '</span>' : '');
+        btn.onclick = function () { closeContextMenu(); r.fn(); };
+        menu.appendChild(btn);
+      });
+
+      menu.classList.add('open');
+      const mw = menu.offsetWidth || 215;
+      const mh = menu.offsetHeight || 260;
+      const left = Math.max(8, Math.min(x, window.innerWidth - mw - 10));
+      const top = Math.max(8, Math.min(y, window.innerHeight - mh - 10));
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+    }
+
+    function closeContextMenu() {
+      document.getElementById('ctxMenu').classList.remove('open');
+    }
+
+    /* ================= WINDOWS EXPLORER LEFT FOLDER TREE ================= */
+    let treeHoverExpandTimer = null;
+    let treeHoverTargetId = '';
+
+    function toggleFolderTree(forceState) {
+      STATE.treeOpen = (typeof forceState === 'boolean') ? forceState : !STATE.treeOpen;
+      updateTreeToggleButton();
+      if (STATE.treeOpen) renderFolderTree();
+    }
+
+    function updateTreeToggleButton() {
+      const sb = document.getElementById('treeSidebar');
+      const btn = document.getElementById('btnTreeToggle');
+      if (sb) sb.classList.toggle('collapsed', !STATE.treeOpen);
+      if (btn) btn.classList.toggle('btn-soft', !!STATE.treeOpen);
+    }
+
+    function refreshFolderTree() {
+      const rk = STATE.rootKey;
+      Object.keys(STATE.treeNodes).forEach(function (id) {
+        if (STATE.treeNodes[id] && STATE.treeNodes[id].rootKey === rk) {
+          STATE.treeNodes[id].loaded = false;
+        }
+      });
+      const rootInfo = STATE.user && STATE.user.roots && STATE.user.roots[rk];
+      if (rootInfo && rootInfo.folderId) {
+        loadTreeChildren(rk, rootInfo.folderId, true);
+      }
+      if (STATE.currentFolderId && (!rootInfo || STATE.currentFolderId !== rootInfo.folderId)) {
+        loadTreeChildren(rk, STATE.currentFolderId, true);
+      }
+      showToast('폴더 트리를 새로고침했습니다.');
+    }
+
+    function syncTreeFromFolderData(data) {
+      if (!data || !data.currentFolder) return;
+      const rk = data.rootKey || STATE.rootKey;
+      const bcs = data.breadcrumbs || [];
+      bcs.forEach(function (bc, idx) {
+        if (!STATE.treeNodes[bc.id]) {
+          STATE.treeNodes[bc.id] = { id: bc.id, name: bc.name, rootKey: rk, children: null, loaded: false, loading: false };
+        } else {
+          STATE.treeNodes[bc.id].name = bc.name;
+          STATE.treeNodes[bc.id].rootKey = rk;
+        }
+        STATE.treeExpanded[bc.id] = true;
+        if (idx > 0) {
+          const parent = STATE.treeNodes[bcs[idx - 1].id];
+          if (parent) {
+            if (!Array.isArray(parent.children)) parent.children = [];
+            if (!parent.children.some(function (c) { return c.id === bc.id; })) {
+              parent.children.push({ id: bc.id, name: bc.name });
+              parent.children.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+            }
+          }
+        }
+      });
+
+      const curId = data.currentFolder.id;
+      const curNode = STATE.treeNodes[curId] || { id: curId, name: data.currentFolder.name, rootKey: rk };
+      curNode.children = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); }).map(function (f) {
+        if (!STATE.treeNodes[f.id]) {
+          STATE.treeNodes[f.id] = { id: f.id, name: f.name, rootKey: rk, children: null, loaded: false, loading: false };
+        } else {
+          STATE.treeNodes[f.id].name = f.name;
+          STATE.treeNodes[f.id].rootKey = rk;
+        }
+        return { id: f.id, name: f.name };
+      });
+      curNode.loaded = true;
+      curNode.loading = false;
+      STATE.treeNodes[curId] = curNode;
+      STATE.treeExpanded[curId] = true;
+    }
+
+    async function loadTreeChildren(rootKey, folderId, force) {
+      if (!folderId) return;
+      const node = STATE.treeNodes[folderId] || { id: folderId, name: '폴더', rootKey: rootKey, children: null, loaded: false, loading: false };
+      if (node.loading || (node.loaded && !force)) return;
+      node.loading = true;
+      STATE.treeNodes[folderId] = node;
+      renderFolderTree();
+      try {
+        const rootInfo = STATE.user && STATE.user.roots && STATE.user.roots[rootKey];
+        const usePickerApi = rootInfo && rootInfo.canEdit;
+        const data = usePickerApi
+          ? await callApi('listSubfoldersForPicker', { rootKey: rootKey, folderId: folderId })
+          : await callApi('listFolder', { rootKey: rootKey, folderId: folderId });
+        const folders = (data.folders || []).map(function (f) {
+          if (!STATE.treeNodes[f.id]) {
+            STATE.treeNodes[f.id] = { id: f.id, name: f.name, rootKey: rootKey, children: null, loaded: false, loading: false };
+          } else {
+            STATE.treeNodes[f.id].name = f.name;
+          }
+          return { id: f.id, name: f.name };
+        });
+        folders.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        node.children = folders;
+        node.loaded = true;
+      } catch (err) {
+        node.loaded = false;
+      } finally {
+        node.loading = false;
+        renderFolderTree();
+      }
+    }
+
+    function toggleTreeNodeExpand(e, folderId, rootKey) {
+      if (e) e.stopPropagation();
+      const isExp = !!STATE.treeExpanded[folderId];
+      if (isExp) {
+        STATE.treeExpanded[folderId] = false;
+        renderFolderTree();
+      } else {
+        STATE.treeExpanded[folderId] = true;
+        const node = STATE.treeNodes[folderId];
+        if (!node || !node.loaded) {
+          loadTreeChildren(rootKey, folderId, false);
+        } else {
+          renderFolderTree();
+        }
+      }
+    }
+
+    function renderFolderTree() {
+      const wrap = document.getElementById('folderTreeBody');
+      if (!wrap || !STATE.user || !STATE.user.roots) return;
+      const rk = STATE.rootKey;
+      const rootInfo = STATE.user.roots[rk];
+      if (!rootInfo || !rootInfo.folderId) {
+        wrap.innerHTML = '<div class="tree-empty">연결된 폴더가 없습니다.</div>';
+        return;
+      }
+      const rootId = rootInfo.folderId;
+      if (!STATE.treeNodes[rootId]) {
+        STATE.treeNodes[rootId] = { id: rootId, name: rootInfo.label, rootKey: rk, children: null, loaded: false, loading: false };
+        STATE.treeExpanded[rootId] = true;
+        loadTreeChildren(rk, rootId, false);
+      }
+
+      function buildNodeHtml(folderId, depth) {
+        const node = STATE.treeNodes[folderId];
+        if (!node) return '';
+        const isCurrent = STATE.currentFolderId === folderId;
+        const isExpanded = !!STATE.treeExpanded[folderId];
+        const hasKnownEmpty = node.loaded && Array.isArray(node.children) && node.children.length === 0;
+        const toggleChar = node.loading ? '…' : (hasKnownEmpty ? '·' : (isExpanded ? '▾' : '▸'));
+        const icon = depth === 0 ? (rk === 'photo' ? '📸' : (rk === 'buyer' ? '🏢' : '📦')) : (isExpanded ? '📂' : '📁');
+
+        let html = '<div>';
+        html += '<div class="tree-node-row' + (isCurrent ? ' active' : '') + '" ' +
+          'data-tree-id="' + escapeHtml(folderId) + '" ' +
+          'title="' + escapeHtml(node.name) + '" ' +
+          'onclick="loadFolder(\'' + escapeHtml(rk) + '\', \'' + escapeHtml(folderId) + '\')" ' +
+          'ondragover="onTreeFolderDragOver(event, \'' + escapeHtml(folderId) + '\', \'' + escapeHtml(rk) + '\')" ' +
+          'ondragleave="onTreeFolderDragLeave(event)" ' +
+          'ondrop="onTreeFolderDrop(event, \'' + escapeHtml(folderId) + '\', \'' + escapeHtml(node.name) + '\')">' +
+          '<span class="tree-toggle" onclick="toggleTreeNodeExpand(event, \'' + escapeHtml(folderId) + '\', \'' + escapeHtml(rk) + '\')">' + toggleChar + '</span>' +
+          '<span style="font-size:14px;flex-shrink:0;">' + icon + '</span>' +
+          '<span class="tree-name">' + escapeHtml(node.name) + '</span>' +
+          '</div>';
+
+        if (isExpanded) {
+          html += '<div class="tree-children">';
+          if (node.loading && !node.loaded) {
+            html += '<div class="tree-empty">불러오는 중...</div>';
+          } else if (Array.isArray(node.children) && node.children.length) {
+            node.children.forEach(function (child) {
+              html += buildNodeHtml(child.id, depth + 1);
+            });
+          } else if (node.loaded) {
+            html += '<div class="tree-empty">하위 폴더 없음</div>';
+          }
+          html += '</div>';
+        }
+        html += '</div>';
+        return html;
+      }
+
+      wrap.innerHTML = buildNodeHtml(rootId, 0);
+    }
+
+    function onTreeFolderDragOver(e, folderId, rootKey) {
+      const hasLocalFiles = !draggingItems && e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1;
+      if ((!draggingItems && !hasLocalFiles) || !STATE.canEdit) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = hasLocalFiles ? 'copy' : 'move';
+      e.currentTarget.classList.add('drop-over');
+
+      // 윈도우 탐색기처럼 폴더 위에 0.55초 머무르면 하위 폴더 자동 펼침
+      if (treeHoverTargetId !== folderId) {
+        clearTimeout(treeHoverExpandTimer);
+        treeHoverTargetId = folderId;
+        treeHoverExpandTimer = setTimeout(function () {
+          if (!STATE.treeExpanded[folderId]) {
+            STATE.treeExpanded[folderId] = true;
+            const node = STATE.treeNodes[folderId];
+            if (!node || !node.loaded) {
+              loadTreeChildren(rootKey, folderId, false);
+            } else {
+              renderFolderTree();
+            }
+          }
+        }, 550);
+      }
+    }
+
+    function onTreeFolderDragLeave(e) {
+      e.currentTarget.classList.remove('drop-over');
+      clearTimeout(treeHoverExpandTimer);
+      treeHoverTargetId = '';
+    }
+
+    async function onTreeFolderDrop(e, targetFolderId, targetFolderName) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.classList.remove('drop-over');
+      clearTimeout(treeHoverExpandTimer);
+      treeHoverTargetId = '';
+      localDragDepth = 0;
+      document.getElementById('uploadDropOverlay').classList.remove('active');
+
+      // 1) 내부 파일·폴더 드래그 이동
+      if (draggingItems && draggingItems.length) {
+        if (!STATE.canEdit) { draggingItems = null; return; }
+        dragDroppedInternally = true;
+        await performDragMoveToFolder(targetFolderId, targetFolderName);
+        return;
+      }
+      // 2) 로컬 PC 파일·폴더 드래그 -> 선택한 트리 폴더로 통째로 업로드
+      if (STATE.canEdit && e.dataTransfer) {
+        await handleDroppedDataTransfer(e.dataTransfer, targetFolderId, targetFolderName);
+      }
+    }
+
+    /* ================= v5.6 RECURSIVE FOLDER DRAG-AND-DROP UPLOAD ================= */
+    function readAllDirEntries(dirReader) {
+      return new Promise(function (resolve, reject) {
+        const results = [];
+        function readBatch() {
+          dirReader.readEntries(function (entries) {
+            if (!entries || !entries.length) resolve(results);
+            else {
+              for (let i = 0; i < entries.length; i++) results.push(entries[i]);
+              readBatch();
+            }
+          }, reject);
+        }
+        readBatch();
+      });
+    }
+
+    function fileFromEntry(fileEntry) {
+      return new Promise(function (resolve, reject) {
+        fileEntry.file(resolve, reject);
+      });
+    }
+
+    async function walkDroppedEntry(entry, prefix, acc) {
+      if (!entry) return;
+      if (entry.isFile) {
+        try {
+          const f = await fileFromEntry(entry);
+          acc.files.push({ file: f, dirPath: prefix });
+        } catch (err) {
+          // 읽을 수 없는 시스템 파일 무시
+        }
+      } else if (entry.isDirectory) {
+        acc.hasFolders = true;
+        const dirPath = prefix ? (prefix + '/' + entry.name) : entry.name;
+        const children = await readAllDirEntries(entry.createReader());
+        if (!children.length) {
+          acc.emptyDirs.push(dirPath);
+        } else {
+          for (let i = 0; i < children.length; i++) {
+            await walkDroppedEntry(children[i], dirPath, acc);
+          }
+        }
+      }
+    }
+
+    async function collectEntriesFromDataTransfer(dataTransfer) {
+      const acc = { files: [], emptyDirs: [], hasFolders: false };
+      if (dataTransfer && dataTransfer.items && dataTransfer.items.length) {
+        const rootEntries = [];
+        for (let i = 0; i < dataTransfer.items.length; i++) {
+          const item = dataTransfer.items[i];
+          if (item.kind !== 'file') continue;
+          const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+          if (entry) rootEntries.push(entry);
+        }
+        if (rootEntries.length) {
+          for (let i = 0; i < rootEntries.length; i++) {
+            await walkDroppedEntry(rootEntries[i], '', acc);
+          }
+          return acc;
+        }
+      }
+      const fallbackFiles = Array.from((dataTransfer && dataTransfer.files) || []);
+      fallbackFiles.forEach(function (f) { acc.files.push({ file: f, dirPath: '' }); });
+      return acc;
+    }
+
+    async function handleDroppedDataTransfer(dataTransfer, targetFolderId, targetFolderName) {
+      if (!STATE.canEdit) { showToast('이 폴더에는 업로드 권한이 없습니다.'); return; }
+      const collected = await collectEntriesFromDataTransfer(dataTransfer);
+      if (!collected.files.length && !collected.emptyDirs.length) return;
+      if (!collected.hasFolders) {
+        await handleFileUploadToFolder(
+          collected.files.map(function (x) { return x.file; }),
+          targetFolderId,
+          targetFolderName
+        );
+        return;
+      }
+      await handleFolderTreeUpload(collected, targetFolderId, targetFolderName);
+    }
+
+    async function handleFolderInputUpload(fileList) {
+      if (!STATE.canEdit) { showToast('이 폴더에는 업로드 권한이 없습니다.'); return; }
+      const rawFiles = Array.from(fileList || []);
+      if (!rawFiles.length) return;
+      const acc = { files: [], emptyDirs: [], hasFolders: true };
+      rawFiles.forEach(function (f) {
+        const rel = String(f.webkitRelativePath || f.name);
+        const slashIdx = rel.lastIndexOf('/');
+        const dirPath = slashIdx > 0 ? rel.slice(0, slashIdx) : '';
+        acc.files.push({ file: f, dirPath: dirPath });
+      });
+      await handleFolderTreeUpload(acc, STATE.currentFolderId, '');
+    }
+
+    async function handleFolderTreeUpload(collected, targetFolderId, targetFolderName) {
+      const files = collected.files || [];
+      const emptyDirs = collected.emptyDirs || [];
+      const label = targetFolderName ? ('"' + targetFolderName + '" 폴더로 ') : '';
+      openTransferProgress('📤 폴더 통째로 업로드', label + '하위 폴더 구조를 생성하고 있습니다...');
+
+      try {
+        // 1) 필요한 모든 하위 폴더 경로 추출 및 생성(재사용)
+        const dirSet = new Set();
+        emptyDirs.forEach(function (d) { if (d) dirSet.add(d); });
+        files.forEach(function (it) { if (it.dirPath) dirSet.add(it.dirPath); });
+        const uniqueDirs = Array.from(dirSet).sort(function (a, b) {
+          return a.split('/').length - b.split('/').length;
+        });
+
+        const dirIdMap = { '': targetFolderId };
+        for (let i = 0; i < uniqueDirs.length; i++) {
+          if (activeTransferCancelled) break;
+          const relPath = uniqueDirs[i];
+          updateTransferProgress(
+            (i / Math.max(1, uniqueDirs.length)) * 15,
+            '폴더 구조 생성 중...',
+            (i + 1) + ' / ' + uniqueDirs.length + ' 폴더',
+            '📁 ' + relPath
+          );
+          const slashIdx = relPath.lastIndexOf('/');
+          const parentRel = slashIdx > 0 ? relPath.slice(0, slashIdx) : '';
+          const leafName = slashIdx > 0 ? relPath.slice(slashIdx + 1) : relPath;
+          const parentId = dirIdMap[parentRel] || targetFolderId;
+          const res = await callApi('ensureSubfolderPath', {
+            parentId: parentId,
+            relativePath: dirIdMap[parentRel] ? leafName : relPath
+          });
+          dirIdMap[relPath] = res.folderId;
+        }
+
+        if (activeTransferCancelled) {
+          closeModal('transferProgressModal');
+          showToast('폴더 업로드가 취소되었습니다.');
+          return;
+        }
+
+        // 2) 파일 병렬 업로드 (동시 3개)
+        const total = files.length;
+        let done = 0;
+        let okCount = 0;
+        let skippedLarge = 0;
+        let failCount = 0;
+        let cursor = 0;
+
+        async function uploadWorker() {
+          while (cursor < total && !activeTransferCancelled) {
+            const idx = cursor++;
+            const entry = files[idx];
+            const f = entry.file;
+            const destId = dirIdMap[entry.dirPath] || targetFolderId;
+            const displayPath = entry.dirPath ? (entry.dirPath + '/' + f.name) : f.name;
+            updateTransferProgress(
+              15 + (done / Math.max(1, total)) * 85,
+              '파일 업로드 중...',
+              done + ' / ' + total + ' 파일',
+              '📄 ' + displayPath
+            );
+            if (f.size > 25 * 1024 * 1024) {
+              skippedLarge++;
+            } else {
+              try {
+                const b64 = await fileToBase64(f);
+                if (activeTransferCancelled) return;
+                await callApi('uploadFile', {
+                  folderId: destId,
+                  fileName: f.name,
+                  mimeType: f.type || 'application/octet-stream',
+                  base64Data: b64
+                });
+                okCount++;
+              } catch (err) {
+                failCount++;
+              }
+            }
+            done++;
+            updateTransferProgress(
+              15 + (done / Math.max(1, total)) * 85,
+              '파일 업로드 중...',
+              done + ' / ' + total + ' 파일',
+              '📄 ' + displayPath
+            );
+          }
+        }
+
+        const workers = [];
+        for (let w = 0; w < Math.min(3, Math.max(1, total)); w++) {
+          workers.push(uploadWorker());
+        }
+        await Promise.all(workers);
+
+        closeModal('transferProgressModal');
+        let msg = '✅ 폴더 업로드 완료! (' + okCount + '개 파일';
+        if (uniqueDirs.length) msg += ', ' + uniqueDirs.length + '개 폴더';
+        msg += ')';
+        if (skippedLarge) msg += ' · 25MB 초과 ' + skippedLarge + '건 제외';
+        if (failCount) msg += ' · 실패 ' + failCount + '건';
+        if (activeTransferCancelled) msg = '업로드 취소됨 (' + okCount + '개 파일은 저장됨)';
+        showToast(msg);
+
+        invalidateFolderCache([targetFolderId]);
+        if (STATE.treeNodes[targetFolderId]) STATE.treeNodes[targetFolderId].loaded = false;
+        if (STATE.treeNodes[STATE.currentFolderId]) STATE.treeNodes[STATE.currentFolderId].loaded = false;
+        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        renderFolderTree();
+      } catch (err) {
+        closeModal('transferProgressModal');
+        showToast('폴더 업로드 실패: ' + (err.message || err));
+      }
+    }
+
+    async function handleFileUploadToFolder(fileList, targetFolderId, targetFolderName) {
+      if (!STATE.canEdit) { showToast('이 폴더에는 업로드 권한이 없습니다.'); return; }
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      showToast('"' + (targetFolderName || '선택 폴더') + '"에 ' + files.length + '개 파일 업로드 중...');
+      let okCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        if (f.size > 25 * 1024 * 1024) {
+          showToast(f.name + ': 25MB 초과 파일은 건너뜁니다.');
+          continue;
+        }
+        try {
+          const b64 = await fileToBase64(f);
+          await callApi('uploadFile', {
+            folderId: targetFolderId,
+            fileName: f.name,
+            mimeType: f.type || 'application/octet-stream',
+            base64Data: b64
+          });
+          okCount++;
+        } catch (err) {
+          showToast(f.name + ' 업로드 실패: ' + err.message);
+        }
+      }
+      if (okCount > 0) {
+        showToast('"' + (targetFolderName || '선택 폴더') + '"에 ' + okCount + '개 파일이 업로드되었습니다.');
+        invalidateFolderCache();
+        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+      }
+    }
+
+    /* ================= DRAG & DROP (INTERNAL MOVE + DRAG-OUT DOWNLOAD + LOCAL FOLDER UPLOAD) ================= */
+    let draggingItems = null;
+    let dragGhostEl = null;
+    let dragDroppedInternally = false;
+    let dragHasNativeDownloadUrl = false;
+
+    function onItemDragStart(e, idx) {
+      const item = STATE.allItems[idx];
+      if (!item) return;
+      dragDroppedInternally = false;
+      dragHasNativeDownloadUrl = false;
+
+      if (!STATE.selectedIds.has(item.id)) {
+        STATE.selectedIds.clear();
+        STATE.selectedIds.add(item.id);
+        renderExplorer();
+        updateBatchDock();
+      }
+      const selected = getSelectedItems();
+      draggingItems = selected.map(function (it) {
+        return {
+          id: it.id,
+          name: it.name,
+          isFolder: !!it.isFolder,
+          mimeType: it.mimeType || '',
+          downloadUrl: it.downloadUrl || '',
+          webUrl: it.webUrl || ''
+        };
+      });
+
+      e.dataTransfer.effectAllowed = STATE.canEdit ? 'copyMove' : 'copy';
+      e.dataTransfer.setData('text/plain', 'audoc-internal-drag');
+
+      // 1) 단일 파일일 경우 Chrome/Edge/PWA 네이티브 바탕화면 드래그 다운로드(DownloadURL) 설정
+      if (draggingItems.length === 1 && !draggingItems[0].isFolder) {
+        const f = draggingItems[0];
+        const dlUrl = f.downloadUrl || f.webUrl;
+        if (dlUrl) {
+          const safeName = String(f.name || 'download').replace(/[:\/*?"<>|]+/g, '_');
+          const mime = (f.mimeType && f.mimeType.indexOf('application/vnd.google-apps.') !== 0)
+            ? f.mimeType
+            : 'application/octet-stream';
+          try {
+            e.dataTransfer.setData('DownloadURL', mime + ':' + safeName + ':' + dlUrl);
+            dragHasNativeDownloadUrl = true;
+          } catch (err) {
+            // 일부 브라우저 미지원 시 무시
+          }
+        }
+      }
+
+      // 깔끔한 드래그 고스트 배지 표시
+      if (dragGhostEl) { dragGhostEl.remove(); dragGhostEl = null; }
+      dragGhostEl = document.createElement('div');
+      dragGhostEl.className = 'drag-ghost-pill';
+      if (!STATE.canEdit) {
+        dragGhostEl.textContent = draggingItems.length === 1
+          ? ('⬇️ ' + draggingItems[0].name + ' (창 밖으로 놓아 다운로드)')
+          : ('⬇️ ' + draggingItems.length + '개 항목 (창 밖으로 놓아 ZIP 다운로드)');
+      } else {
+        dragGhostEl.textContent = draggingItems.length === 1
+          ? ('📦 ' + draggingItems[0].name)
+          : ('📦 ' + draggingItems.length + '개 항목');
+      }
+      document.body.appendChild(dragGhostEl);
+      if (e.dataTransfer.setDragImage) {
+        e.dataTransfer.setDragImage(dragGhostEl, 14, 14);
+      }
+    }
+
+    document.addEventListener('dragend', function (e) {
+      const snapshot = draggingItems ? draggingItems.slice() : null;
+      const droppedIn = dragDroppedInternally;
+      const hasNativeDl = dragHasNativeDownloadUrl;
+      draggingItems = null;
+      dragDroppedInternally = false;
+      dragHasNativeDownloadUrl = false;
+      clearTimeout(treeHoverExpandTimer);
+      treeHoverTargetId = '';
+      if (dragGhostEl) { dragGhostEl.remove(); dragGhostEl = null; }
+      document.querySelectorAll('.drop-over').forEach(function (el) { el.classList.remove('drop-over'); });
+
+      // 포털 창 밖(바탕화면/탐색기 방향)으로 드래그해 놓았을 때 자동 다운로드 실행
+      if (snapshot && snapshot.length && !droppedIn) {
+        const dropEffect = e.dataTransfer ? e.dataTransfer.dropEffect : 'none';
+        const outsideViewport = (
+          e.clientX <= 0 || e.clientY <= 0 ||
+          e.clientX >= window.innerWidth || e.clientY >= window.innerHeight
+        );
+        if (outsideViewport && dropEffect === 'none') {
+          const hasFolder = snapshot.some(function (it) { return !!it.isFolder; });
+          if (hasFolder || snapshot.length > 1) {
+            if (isHybridPcApp()) {
+              showToast('📋 탐색기 복사 준비 중... 완료되면 Ctrl+V 또는 열린 탐색기에서 바로 드래그하세요!');
+              startNativeExplorerCopy(snapshot, true);
+            } else {
+              promptOrStartFolderDownload(snapshot);
+            }
+          } else if (!hasNativeDl && snapshot.length === 1 && !snapshot[0].isFolder) {
+            triggerDirectDownload(snapshot[0]);
+          }
+        }
+      }
+    });
+
+    function onFolderDragOver(e) {
+      const hasLocalFiles = !draggingItems && e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1;
+      if ((!draggingItems && !hasLocalFiles) || !STATE.canEdit) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = hasLocalFiles ? 'copy' : 'move';
+      e.currentTarget.classList.add('drop-over');
+    }
+
+    function onFolderDragLeave(e) {
+      e.currentTarget.classList.remove('drop-over');
+    }
+
+    async function performDragMoveToFolder(targetFolderId, targetFolderName) {
+      if (!draggingItems || !draggingItems.length || !targetFolderId) return;
+      if (targetFolderId === STATE.currentFolderId) {
+        draggingItems = null;
+        showToast('이미 현재 폴더에 있는 항목입니다.');
+        return;
+      }
+      const itemsToMove = draggingItems.filter(function (it) { return it.id !== targetFolderId; });
+      draggingItems = null;
+      if (!itemsToMove.length) return;
+      const label = targetFolderName ? ('"' + targetFolderName + '" 폴더로 ') : '선택한 폴더로 ';
+      const hasFolderMoved = itemsToMove.some(function (it) { return it.isFolder; });
+      const rollback = optimisticRemoveItems(itemsToMove.map(function (it) { return it.id; }));
+      showToast('⚡ ' + label + itemsToMove.length + '개 항목 이동 중...');
+      try {
+        const data = await callApi('batchMoveItems', { items: itemsToMove, targetFolderId: targetFolderId });
+        showToast('✅ ' + label + (data.movedCount || itemsToMove.length) + '개 이동 완료!');
+        invalidateFolderCache([targetFolderId]);
+        if (hasFolderMoved) {
+          if (STATE.treeNodes[targetFolderId]) STATE.treeNodes[targetFolderId].loaded = false;
+          if (STATE.treeNodes[STATE.currentFolderId]) STATE.treeNodes[STATE.currentFolderId].loaded = false;
+          renderFolderTree();
+        }
+      } catch (err) {
+        rollback();
+        showToast('이동 실패: ' + err.message);
+      }
+    }
+
+    async function onFolderDrop(e, targetFolderId) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.classList.remove('drop-over');
+      localDragDepth = 0;
+      document.getElementById('uploadDropOverlay').classList.remove('active');
+      const targetNode = STATE.treeNodes[targetFolderId];
+      const targetName = targetNode ? targetNode.name : '';
+      if (draggingItems && draggingItems.length) {
+        if (!STATE.canEdit) { draggingItems = null; return; }
+        dragDroppedInternally = true;
+        await performDragMoveToFolder(targetFolderId, targetName);
+        return;
+      }
+      if (STATE.canEdit && e.dataTransfer) {
+        await handleDroppedDataTransfer(e.dataTransfer, targetFolderId, targetName);
+      }
+    }
+
+    // Local PC file & folder drag-and-drop upload
+    let localDragDepth = 0;
+    window.addEventListener('dragenter', function (e) {
+      if (draggingItems || !STATE.user || !STATE.canEdit) return;
+      if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1) {
+        localDragDepth++;
+        document.getElementById('uploadDropOverlay').classList.add('active');
+      }
+    });
+    window.addEventListener('dragover', function (e) {
+      if (draggingItems || !STATE.user || !STATE.canEdit) return;
+      if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') !== -1) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('dragleave', function () {
+      if (draggingItems) return;
+      localDragDepth = Math.max(0, localDragDepth - 1);
+      if (localDragDepth === 0) document.getElementById('uploadDropOverlay').classList.remove('active');
+    });
+    window.addEventListener('drop', function (e) {
+      if (draggingItems) { draggingItems = null; return; }
+      localDragDepth = 0;
+      document.getElementById('uploadDropOverlay').classList.remove('active');
+      if (!STATE.user || !STATE.canEdit) return;
+      if (e.dataTransfer && ((e.dataTransfer.items && e.dataTransfer.items.length) || (e.dataTransfer.files && e.dataTransfer.files.length))) {
+        e.preventDefault();
+        handleDroppedDataTransfer(e.dataTransfer, STATE.currentFolderId, '');
+      }
+    });
+
+    /* ================= KEYBOARD SHORTCUTS (PC EXPLORER) ================= */
+    document.addEventListener('keydown', function (e) {
+      if (!STATE.user) return;
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (document.querySelector('.modal-backdrop.open')) {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('.modal-backdrop.open').forEach(function (m) { closeModal(m.id); });
+        }
+        return;
+      }
+
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        STATE.allItems.forEach(function (it) { STATE.selectedIds.add(it.id); });
+        renderExplorer();
+        updateBatchDock();
+      } else if (mod && e.key.toLowerCase() === 'c') {
+        if (STATE.selectedIds.size) { e.preventDefault(); copySelectionToClipboard('copy'); }
+      } else if (mod && e.key.toLowerCase() === 'x') {
+        if (STATE.selectedIds.size && STATE.canEdit) { e.preventDefault(); copySelectionToClipboard('cut'); }
+      } else if (mod && e.key.toLowerCase() === 'v') {
+        if (STATE.clipboard && STATE.canEdit) { e.preventDefault(); handlePasteHere(); }
+      } else if (e.key === 'F2') {
+        if (STATE.selectedIds.size === 1 && STATE.canEdit) { e.preventDefault(); handleRenameSelected(); }
+      } else if (e.key === 'Delete') {
+        if (STATE.selectedIds.size && STATE.canEdit) { e.preventDefault(); handleBatchDelete(); }
+      } else if (e.key === 'Backspace') {
+        if (STATE.breadcrumbs.length > 1) { e.preventDefault(); goUpFolder(); }
+      } else if (e.key === 'Escape') {
+        closeContextMenu();
+        clearSelection();
+      }
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#ctxMenu')) closeContextMenu();
+    });
+
+    /* ================= KAKAOTALK IN-APP BROWSER AUTO-BRIDGE ================= */
+    function isKakaoInApp() {
+      return /KAKAOTALK/i.test(navigator.userAgent || '');
+    }
+
+    function openInExternalBrowser() {
+      const targetUrl = window.location.href;
+      // Official KakaoTalk scheme works on both Android (Chrome/Samsung) and iOS (Safari)
+      window.location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(targetUrl);
+    }
+
+    function handleKakaoBridgeOnLoad() {
+      if (!isKakaoInApp()) return;
+      const bar = document.getElementById('kakaoBar');
+      if (bar) bar.classList.add('show');
+      // Auto-open external browser once per session so clicking link in KakaoTalk jumps directly to Chrome/Safari
+      try {
+        if (!sessionStorage.getItem('audoc_kakao_jumped')) {
+          sessionStorage.setItem('audoc_kakao_jumped', '1');
+          openInExternalBrowser();
+        }
+      } catch (e) {
+        openInExternalBrowser();
+      }
+    }
+
+    /* ================= PWA INSTALL HANDLING ================= */
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      STATE.deferredInstallPrompt = e;
+      document.getElementById('nativeInstallArea').style.display = 'block';
+    });
+
+    window.addEventListener('appinstalled', function () {
+      STATE.deferredInstallPrompt = null;
+      document.getElementById('nativeInstallArea').style.display = 'none';
+      const btn = document.getElementById('btnInstallTop');
+      if (btn) btn.style.display = 'none';
+      showToast('AuDoc 앱이 설치되었습니다!');
+    });
+
+    function openInstallGuide() {
+      if (isKakaoInApp()) {
+        openInExternalBrowser();
+        showToast('크롬/사파리 브라우저로 전환합니다...');
+        return;
+      }
+      if (STATE.deferredInstallPrompt) {
+        triggerNativeInstall();
+        return;
+      }
+      openModal('installModal');
+    }
+
+    async function triggerNativeInstall() {
+      if (!STATE.deferredInstallPrompt) { openModal('installModal'); return; }
+      STATE.deferredInstallPrompt.prompt();
+      const choice = await STATE.deferredInstallPrompt.userChoice;
+      STATE.deferredInstallPrompt = null;
+      document.getElementById('nativeInstallArea').style.display = 'none';
+      if (choice && choice.outcome === 'accepted') {
+        closeModal('installModal');
+        showToast('AuDoc 앱 설치가 시작되었습니다!');
+      }
+    }
+
+    /* ================= BOOTSTRAP ================= */
+    async function init() {
+      handleKakaoBridgeOnLoad();
+      // Hide install buttons if already running as installed standalone app
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        document.getElementById('btnInstallTop').style.display = 'none';
+        document.getElementById('loginInstallBar').style.display = 'none';
+      }
+
+      if ('serviceWorker' in navigator) {
+        let swReloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (swReloaded) return;
+          swReloaded = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          if (reg && reg.update) reg.update().catch(function () {});
+        }).catch(function () {});
+      }
+
+      const APP_VERSION = '6.0';
+      let lastUpdateCheckAt = 0;
+      let latestDetectedVersion = '';
+
+      function compareVersions(vA, vB) {
+        const a = String(vA || '0').replace(/^v/i, '').split('.').map(Number);
+        const b = String(vB || '0').replace(/^v/i, '').split('.').map(Number);
+        const len = Math.max(a.length, b.length);
+        for (let i = 0; i < len; i++) {
+          const na = isNaN(a[i]) ? 0 : a[i];
+          const nb = isNaN(b[i]) ? 0 : b[i];
+          if (na > nb) return 1;
+          if (na < nb) return -1;
+        }
+        return 0;
+      }
+
+      window.forceRefreshPortalApp = async function () {
+        showToast('⚡ 최신 버전으로 업데이트하는 중...');
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            for (let i = 0; i < regs.length; i++) {
+              await regs[i].unregister();
+            }
+          }
+          if (window.caches && caches.keys) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+        } catch (err) {}
+        const url = new URL(window.location.href);
+        url.searchParams.set('v', String(Date.now()));
+        window.location.replace(url.toString());
+      };
+
+      window.checkForPortalUpdate = async function (manual) {
+        const now = Date.now();
+        if (!manual && (now - lastUpdateCheckAt < 60000)) return;
+        lastUpdateCheckAt = now;
+
+        if (manual && latestDetectedVersion && compareVersions(latestDetectedVersion, APP_VERSION) > 0) {
+          await window.forceRefreshPortalApp();
+          return;
+        }
+
+        const btn = document.getElementById('btnCheckUpdate');
+        if (manual && btn) btn.disabled = true;
+        if (manual) showToast('🔄 최신 버전을 확인하고 있습니다...');
+
+        try {
+          const res = await fetch('./version.json?t=' + now, { cache: 'no-store' });
+          if (!res.ok) throw new Error('버전 정보 조회 실패');
+          const info = await res.json();
+          const remoteVer = String(info.version || '').trim();
+          if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+            latestDetectedVersion = remoteVer;
+            const badge = document.getElementById('appVersionBadge');
+            if (badge) {
+              badge.classList.add('has-update');
+              badge.textContent = '🚀 v' + remoteVer + ' 업데이트';
+              badge.title = '새 버전(v' + remoteVer + ') 발견! 클릭하면 즉시 업데이트됩니다.';
+            }
+            const banner = document.getElementById('updateBanner');
+            const bannerTxt = document.getElementById('updateBannerText');
+            if (banner && bannerTxt) {
+              bannerTxt.textContent = '✨ 새 버전(v' + remoteVer + ')이 준비되었습니다!' + (info.notes ? (' — ' + info.notes) : '');
+              banner.classList.add('visible');
+            }
+            if (manual) {
+              if (confirm('새 버전(v' + remoteVer + ')이 있습니다.\n지금 바로 최신 버전으로 업데이트하시겠습니까?')) {
+                await window.forceRefreshPortalApp();
+              }
+            }
+          } else {
+            if (manual) {
+              showToast('✅ 현재 최신 버전(v' + APP_VERSION + ')입니다. (강제 새로고침하려면 다시 누르세요)');
+              // 이미 최신이라도 캐시 동기화가 필요할 수 있으므로 SW 업데이트 트리거
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistration().then(function (reg) {
+                  if (reg && reg.update) reg.update().catch(function () {});
+                }).catch(function () {});
+              }
+            }
+          }
+        } catch (err) {
+          if (manual) {
+            if (confirm('버전 서버 확인에 실패했습니다. 캐시를 비우고 지금 바로 새로고침할까요?')) {
+              await window.forceRefreshPortalApp();
+            }
+          }
+        } finally {
+          if (manual && btn) btn.disabled = false;
+        }
+      };
+
+      // 하이브리드 PC 앱(.exe) 13.1.Patch_AuDocPortal 자동 패치 체크
+      window.checkPcExePatch = async function (manual) {
+        if (!isHybridPcApp()) return false;
+        try {
+          const info = await window.pywebview.api.check_pc_update();
+          if (info && info.ok && info.hasUpdate) {
+            const banner = document.getElementById('updateBanner');
+            const bannerTxt = document.getElementById('updateBannerText');
+            if (banner && bannerTxt) {
+              bannerTxt.textContent = '🚀 PC 프로그램 새 패치(v' + info.latestVersion + ')가 13.1.Patch_AuDocPortal에 등록되었습니다!';
+              const btn = banner.querySelector('.update-banner-btn');
+              if (btn) {
+                btn.textContent = '⚡ PC 앱 자동 패치 시작';
+                btn.onclick = async function () {
+                  openTransferProgress('🚀 PC 프로그램 자동 패치 (v' + info.latestVersion + ')', '13.1.Patch_AuDocPortal에서 패치 수신 중...');
+                  const r = await window.pywebview.api.run_pc_update(info);
+                  if (!r || !r.ok) {
+                    closeModal('transferProgressModal');
+                    showToast('PC 패치 실패: ' + ((r && r.error) || '오류'));
+                  }
+                };
+              }
+              banner.classList.add('visible');
+            }
+            if (manual && confirm('13.1.Patch_AuDocPortal에 새 PC 버전(v' + info.latestVersion + ')이 있습니다.\n지금 자동 패치 후 재실행할까요?')) {
+              openTransferProgress('🚀 PC 프로그램 자동 패치 (v' + info.latestVersion + ')', '13.1.Patch_AuDocPortal에서 패치 수신 중...');
+              const r = await window.pywebview.api.run_pc_update(info);
+              if (!r || !r.ok) {
+                closeModal('transferProgressModal');
+                showToast('PC 패치 실패: ' + ((r && r.error) || '오류'));
+              }
+            }
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+
+      window.addEventListener('pywebviewready', function () {
+        const badge = document.getElementById('appVersionBadge');
+        if (badge) badge.textContent = 'PC v' + APP_VERSION;
+        setTimeout(function () { window.checkPcExePatch(false); }, 1800);
+      });
+
+      // 앱 시작 직후 및 창 복귀 시 자동 최신버전 확인
+      setTimeout(function () {
+        window.checkForPortalUpdate(false);
+        if (isHybridPcApp()) window.checkPcExePatch(false);
+      }, 1500);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) window.checkForPortalUpdate(false);
+      });
+
+      document.getElementById('emailInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') handleRequestOtp();
+      });
+      document.getElementById('otpInput').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') handleVerifyOtp();
+      });
+
+      const savedToken = localStorage.getItem(STORAGE_KEY);
+      if (savedToken) {
+        STATE.sessionToken = savedToken;
+        try {
+          const data = await callApi('getSessionInfo', {});
+          STATE.user = data.user;
+          enterApp();
+          return;
+        } catch (e) {
+          localStorage.removeItem(STORAGE_KEY);
+          STATE.sessionToken = '';
+        }
+      }
+      showLogin();
+    }
+
+    init();
+  </script>
+</body>
+</html>
