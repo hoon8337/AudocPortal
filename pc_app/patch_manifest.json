@@ -1,7 +1,7 @@
 {
-  "version": "6.5.1",
-  "exeFileName": "AuDoc_Drive_Portal_v6.5.1.exe",
+  "version": "6.5.4",
+  "exeFileName": "AuDoc_Drive_Portal_v6.5.4.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "자동 로그인 유지(30일) 체크박스 추가 · GAS 30일 영구 세션 · PC 앱 WebView2 프로필 고정 및 업데이트 시 로그아웃 방지"
+  "notes": "하위기업 세부설정의 포탈 노출 폴더 탭(배포폴더·주기업공유폴더·사진공유폴더) 선택 연동 및 탭 자동 숨김/초기 탭 선택 지원 · 버전 동기화 수정"
 }

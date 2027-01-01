@@ -1,4 +1,4 @@
-const CACHE_NAME = 'audoc-portal-v6.5.4';
+const CACHE_NAME = 'audoc-portal-v6.5.4-fix';
 const CORE_ASSETS = [
   './',
   './index.html',
