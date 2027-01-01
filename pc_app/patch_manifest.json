@@ -1,8 +1,7 @@
 {
-  "version": "6.2",
-  "exeFileName": "AuDoc_Drive_Portal_v6.1.exe",
-  "updatedAt": "2026-12-31",
+  "version": "6.1.0",
+  "exeFileName": "AuDoc_Drive_Portal_v6.1.0.exe",
+  "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "v6.2: pywebview JS 브리지 오류 수정, 탐색기/바탕화면 직접 드래그앤드롭 및 Ctrl+C PC 탐색기 복사 완전 지원",
-  "fileName": "AuDoc_Drive_Portal_v6.2.exe"
+  "notes": "하위기업(1~N개) 개별 격리 · 보기전용/파일필터 · 고객사 전용 모바일 로고 결과서 홈페이지 지원"
 }

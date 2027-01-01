@@ -1,0 +1,2516 @@
+/**
+ * AuDoc 통합 공유폴더 포털 — Google Apps Script 백엔드 (Code.gs)
+ *
+ * v5.4: 계정 정지/차단(password.csv 14열) 즉시 차단 및 활성 세션 강제 종료 지원
+ */
+
+const CONFIG = {
+  GOOGLE_CLIENT_ID: '350460207366-bskibraa35j73a1ugfen407o544tfmhk.apps.googleusercontent.com',
+  PASSWORD_CSV_FILE_ID: '1rMh7CtJo5b3G4WHc51sI9eW4Zl-o-x7L',
+
+  FOLDERS: {
+    DEPLOY: '11TkJJhY2t-XL76nD7m9qahS9Gcux0dz9',        // 12-4.고객배포(다운로드)
+    AUDOC_BUYERS: '1Ihh9SvkviB85xsq1bWbHDpxkY34m73qA',  // 1_1.AuDoc 구매업체
+    PHOTO_SHARE: '1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq',   // 5.1.PHOTO(기업체)
+    PATCH_PORTAL: '1_-yE5fd653lt36zk1SG7b1GZi3mYG4A4',  // 13.1.Patch_AuDocPortal
+  },
+
+  ADMIN_EMAILS: [
+    'getstock2005@gmail.com',
+  ],
+
+  PORTAL_EXEC_URL: 'https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec',
+  PC_APP_FILE_ID: '',
+  MOBILE_APK_FILE_ID: '',
+
+  SESSION_TTL_SECONDS: 21600, // 6시간
+  OTP_TTL_SECONDS: 300,       // 5분
+  EDITABLE_EXTENSIONS: ['txt', 'csv', 'json', 'md', 'html', 'htm', 'css', 'js', 'xml', 'log', 'ini', 'yaml', 'yml', 'py'],
+  MAX_TEXT_EDIT_BYTES: 2 * 1024 * 1024,
+};
+
+
+// ==================== 오독인증서버 활동관리 자동 기록 (v5.1) ====================
+const AUTH_SERVER_ACTIVITY_URL = 'https://script.google.com/macros/s/AKfycbz74u4FyfmkkqxtWwmrdr2qPMoHWi_hyZTpydBv3A2Q2CVSZYksgPciFvTg7-1Y4yfZ/exec';
+
+function reportPortalActivity_(session, activityType, targetName, itemCount, detail) {
+  if (!AUTH_SERVER_ACTIVITY_URL) return;
+  try {
+    const uname = (session && session.email) ? String(session.email) : 'portal_user';
+    const comp = (session && session.companyName) ? String(session.companyName) : '';
+    UrlFetchApp.fetch(AUTH_SERVER_ACTIVITY_URL, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        action: 'record_activity',
+        username: uname,
+        main_company: comp,
+        activity_type: String(activityType || 'other'),
+        client_app: 'audoc_portal',
+        target_name: String(targetName || ''),
+        item_count: Number(itemCount || 1),
+        detail: String(detail || '')
+      }),
+      muteHttpExceptions: true
+    });
+  } catch (err) {
+    // 포털 본 기능에 영향 없도록 무중단 무시
+  }
+}
+
+function doGet(e) {
+  const template = HtmlService.createTemplateFromFile('index');
+  template.clientId = CONFIG.GOOGLE_CLIENT_ID;
+  template.portalUrl = CONFIG.PORTAL_EXEC_URL;
+  template.pcAppDownloadUrl = CONFIG.PC_APP_FILE_ID ? ('https://drive.google.com/uc?export=download&id=' + CONFIG.PC_APP_FILE_ID) : '';
+  template.mobileApkDownloadUrl = CONFIG.MOBILE_APK_FILE_ID ? ('https://drive.google.com/uc?export=download&id=' + CONFIG.MOBILE_APK_FILE_ID) : '';
+  return template
+    .evaluate()
+    .setTitle('오독포탈')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action;
+    let result;
+
+    switch (action) {
+      case 'requestEmailOtp':
+        result = requestEmailOtp(body.email);
+        break;
+      case 'verifyEmailOtp':
+        result = verifyEmailOtp(body.email, body.code);
+        break;
+      case 'loginWithIdToken':
+        result = loginWithIdToken(body.idToken);
+        break;
+      case 'getSessionInfo':
+        result = getSessionInfo(body.sessionToken);
+        break;
+      case 'listFolder':
+        result = listFolder(body.sessionToken, body.rootKey, body.folderId);
+        break;
+      case 'searchInRoot':
+        result = searchInRoot(body.sessionToken, body.rootKey, body.keyword);
+        break;
+      case 'getFileText':
+        result = getFileText(body.sessionToken, body.fileId);
+        break;
+      case 'saveFileText':
+        result = saveFileText(body.sessionToken, body.fileId, body.content);
+        break;
+      case 'uploadFile':
+        result = uploadFile(body.sessionToken, body.folderId, body.fileName, body.mimeType, body.base64Data, body.replaceFileId);
+        break;
+      case 'renameItem':
+        result = renameItem(body.sessionToken, body.itemId, body.isFolder, body.newName);
+        break;
+      case 'createFolder':
+        result = createFolder(body.sessionToken, body.parentId, body.folderName);
+        break;
+      case 'trashItem':
+        result = trashItem(body.sessionToken, body.itemId, body.isFolder);
+        break;
+      case 'batchTrashItems':
+        result = batchTrashItems(body.sessionToken, body.items);
+        break;
+      case 'batchMoveItems':
+        result = batchMoveItems(body.sessionToken, body.items, body.targetFolderId);
+        break;
+      case 'batchCopyItems':
+        result = batchCopyItems(body.sessionToken, body.items, body.targetFolderId);
+        break;
+      case 'listSubfoldersForPicker':
+        result = listSubfoldersForPicker(body.sessionToken, body.rootKey, body.folderId);
+        break;
+      case 'getDownloadData':
+        result = getDownloadData(body.sessionToken, body.fileId);
+        break;
+      case 'listItemsForDownload':
+        result = listItemsForDownload(body.sessionToken, body.items);
+        break;
+      case 'getFileBlobForZip':
+        result = getFileBlobForZip(body.sessionToken, body.fileId);
+        break;
+      case 'getFilesBatchForZip':
+        result = getFilesBatchForZip(body.sessionToken, body.files);
+        break;
+      case 'checkPcAppUpdate':
+        result = checkPcAppUpdate(body.currentVersion);
+        break;
+      case 'downloadPatchChunk':
+        result = downloadPatchChunk(body.fileId, body.offset, body.length);
+        break;
+      case 'getClientPortalInfo':
+        result = getClientPortalInfo(body.token, body.pin);
+        break;
+      case 'downloadClientPortalFile':
+        result = downloadClientPortalFile(body.token, body.pin, body.fileId);
+        break;
+      case 'getClientPortalFilesBatchForZip':
+        result = getClientPortalFilesBatchForZip(body.token, body.pin, body.fileIds);
+        break;
+      case 'ensureSubfolderPath':
+        result = ensureSubfolderPath(body.sessionToken, body.parentId, body.relativePath);
+        break;
+      default:
+        throw new Error('지원하지 않는 요청입니다: ' + action);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, data: result }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err.message || String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/* ============================================================================
+ * 1. 인증 (이메일 6자리 OTP + Google ID Token) 및 password.csv 파싱
+ * ============================================================================ */
+
+function normalizeInputEmail_(rawEmail) {
+  let email = String(rawEmail || '').trim().toLowerCase();
+  if (email && email.indexOf('@') === -1 && /^[a-z0-9._+-]+$/.test(email)) {
+    email = email + '@gmail.com';
+  }
+  return email;
+}
+
+function requestEmailOtp(rawEmail) {
+  const email = normalizeInputEmail_(rawEmail);
+  if (!email || email.indexOf('@') === -1) {
+    throw new Error('올바른 구글 이메일 주소 또는 아이디를 입력해 주세요.');
+  }
+
+  const isAdmin = CONFIG.ADMIN_EMAILS.indexOf(email) !== -1;
+  const accountsMap = loadAllowedAccountsFromCsv_();
+  if (!isAdmin && !accountsMap[email]) {
+    throw new Error('등록되지 않은 구글 계정입니다 (' + email + '). 관리자에게 등록을 요청하세요.');
+  }
+  if (!isAdmin && accountsMap[email] && accountsMap[email].suspended) {
+    throw new Error('정지된 계정입니다 (' + email + '). 관리자에게 문의하세요.');
+  }
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  CacheService.getScriptCache().put('OTP_' + email, code, CONFIG.OTP_TTL_SECONDS);
+
+  MailApp.sendEmail({
+    to: email,
+    subject: '[오독포탈] 로그인 인증번호: ' + code,
+    body: '안녕하세요.\n\n오독포탈 로그인 인증번호는 [ ' + code + ' ] 입니다.\n5분 이내에 화면에 입력해 주세요.\n',
+  });
+
+  return { sent: true, email: email };
+}
+
+function verifyEmailOtp(rawEmail, rawCode) {
+  const email = normalizeInputEmail_(rawEmail);
+  const code = String(rawCode || '').trim();
+  if (!email || !code) {
+    throw new Error('이메일과 인증번호 6자리를 모두 입력해 주세요.');
+  }
+
+  const cache = CacheService.getScriptCache();
+  const saved = cache.get('OTP_' + email);
+  if (!saved) throw new Error('인증번호가 만료되었습니다. 인증번호를 다시 요청해 주세요.');
+  if (saved !== code) throw new Error('인증번호가 일치하지 않습니다.');
+
+  cache.remove('OTP_' + email);
+  return createSessionForEmail_(email, email.split('@')[0], '');
+}
+
+function loginWithIdToken(idToken) {
+  if (!idToken) throw new Error('구글 로그인 토큰이 없습니다.');
+  const tokenInfoUrl = 'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken);
+  const res = UrlFetchApp.fetch(tokenInfoUrl, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('구글 계정 인증에 실패했습니다.');
+
+  const payload = JSON.parse(res.getContentText());
+  if (CONFIG.GOOGLE_CLIENT_ID && payload.aud !== CONFIG.GOOGLE_CLIENT_ID) {
+    throw new Error('클라이언트 ID가 일치하지 않습니다.');
+  }
+  if (payload.email_verified !== 'true' && payload.email_verified !== true) {
+    throw new Error('이메일 인증이 완료되지 않은 구글 계정입니다.');
+  }
+
+  const email = String(payload.email || '').trim().toLowerCase();
+  return createSessionForEmail_(email, payload.name || email.split('@')[0], payload.picture || '');
+}
+
+function createSessionForEmail_(email, displayName, picture) {
+  const isAdmin = CONFIG.ADMIN_EMAILS.indexOf(email) !== -1;
+  const accountsMap = loadAllowedAccountsFromCsv_();
+  const accountRecord = accountsMap[email];
+
+  if (!isAdmin && !accountRecord) {
+    throw new Error('등록되지 않은 구글 계정입니다 (' + email + '). 관리자에게 계정 등록을 요청하세요.');
+  }
+  if (!isAdmin && accountRecord && accountRecord.suspended) {
+    throw new Error('정지된 계정입니다 (' + email + '). 관리자에게 문의하세요.');
+  }
+
+  const rawCompanyName = accountRecord ? accountRecord.companyName : (isAdmin ? '관리자(전체)' : '');
+  const companyName = String(rawCompanyName || '').replace(/\.lnk$/i, '').trim();
+  const authMeta = readAuthMetaPortal_();
+  const userScope = (!isAdmin && authMeta && authMeta.userAccessScopes && authMeta.userAccessScopes[email])
+    ? authMeta.userAccessScopes[email]
+    : null;
+  const roots = resolveUserRoots_(companyName, isAdmin, userScope);
+  let csvUpdatedMs = 0;
+  try {
+    csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
+  } catch (e) {}
+
+  const sessionToken = Utilities.getUuid();
+  const sessionData = {
+    email: email,
+    name: displayName,
+    picture: picture,
+    isAdmin: isAdmin,
+    companyName: companyName,
+    roots: roots,
+    csvUpdatedMs: csvUpdatedMs,
+    userScope: userScope,
+    fileFilter: userScope ? { allowedExts: userScope.allowedExts || [], nameKeywords: userScope.nameKeywords || [] } : null,
+    authPolicyVersion: 'v6.1',
+    createdAt: new Date().toISOString(),
+  };
+
+  CacheService.getScriptCache().put(
+    'SESSION_' + sessionToken,
+    JSON.stringify(sessionData),
+    CONFIG.SESSION_TTL_SECONDS
+  );
+
+  reportPortalActivity_(sessionData, 'login', 'AuDoc 포털 로그인', 1, '이메일 인증 로그인 성공');
+  return { sessionToken: sessionToken, user: sessionData };
+}
+
+function getSessionInfo(sessionToken) {
+  return { user: requireSession_(sessionToken) };
+}
+
+function isSuspendedStatus_(statusText) {
+  const raw = String(statusText || '').trim();
+  if (!raw) return false;
+  const upper = raw.toUpperCase();
+  return (
+    raw.indexOf('정지') !== -1 ||
+    raw.indexOf('차단') !== -1 ||
+    raw.indexOf('해킹') !== -1 ||
+    upper.indexOf('LOCK') !== -1 ||
+    upper.indexOf('SUSPEND') !== -1 ||
+    upper.indexOf('BLOCK') !== -1 ||
+    upper.indexOf('BAN') !== -1
+  );
+}
+
+function loadAllowedAccountsFromCsv_() {
+  const file = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID);
+  const blob = file.getBlob();
+
+  let text = '';
+  try {
+    const utf8Text = blob.getDataAsString('UTF-8');
+    text = (utf8Text.indexOf('\uFFFD') === -1) ? utf8Text : blob.getDataAsString('EUC-KR');
+  } catch (e) {
+    text = blob.getDataAsString('EUC-KR');
+  }
+
+  const rows = Utilities.parseCsv(text);
+  const accounts = {};
+  let afterIdHeader = false;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || row.length === 0) continue;
+
+    const rawCol0 = String(row[0] || '').trim().toLowerCase();
+    if (!rawCol0) continue;
+
+    if (rawCol0 === 'id') {
+      afterIdHeader = true;
+      continue;
+    }
+
+    const companyName = row.length > 1 ? String(row[1] || '').trim() : '';
+    const col2 = row.length > 2 ? String(row[2] || '').trim() : '';
+    const securityStatus = row.length > 13 ? String(row[13] || '').trim() : '';
+    const suspended = isSuspendedStatus_(securityStatus);
+
+    if (rawCol0.indexOf('@') > 0 && rawCol0.indexOf('.') > rawCol0.indexOf('@')) {
+      accounts[rawCol0] = {
+        email: rawCol0,
+        companyName: companyName,
+        securityStatus: securityStatus,
+        suspended: suspended,
+      };
+      continue;
+    }
+
+    if (afterIdHeader && !col2 && /^[a-z0-9._+-]{3,}$/.test(rawCol0)) {
+      const fullEmail = rawCol0 + '@gmail.com';
+      if (!accounts[fullEmail]) {
+        accounts[fullEmail] = {
+          email: fullEmail,
+          companyName: companyName,
+          securityStatus: securityStatus,
+          suspended: suspended,
+        };
+      }
+    }
+  }
+  return accounts;
+}
+
+function resolveUserRoots_(companyName, isAdmin, userScope) {
+  const deployFolder = DriveApp.getFolderById(CONFIG.FOLDERS.DEPLOY);
+  const buyersRoot = DriveApp.getFolderById(CONFIG.FOLDERS.AUDOC_BUYERS);
+  const photoRoot = DriveApp.getFolderById(CONFIG.FOLDERS.PHOTO_SHARE);
+
+  let buyerTarget = null;
+  let photoTarget = null;
+  let buyerAllowedSubIds = null;
+  let photoAllowedSubIds = null;
+
+  if (isAdmin) {
+    buyerTarget = buyersRoot;
+    photoTarget = photoRoot;
+  } else if (companyName) {
+    buyerTarget = findCompanySubfolder_(buyersRoot, companyName);
+    photoTarget = findCompanySubfolder_(photoRoot, companyName);
+
+    if (userScope && userScope.scopeMode === 'sub_only' && Array.isArray(userScope.subCompanies) && userScope.subCompanies.length > 0) {
+      if (buyerTarget) {
+        const matchedBuyerSubs = [];
+        userScope.subCompanies.forEach(function (subName) {
+          const sf = findCompanySubfolder_(buyerTarget, subName);
+          if (sf && matchedBuyerSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedBuyerSubs.push(sf);
+        });
+        if (matchedBuyerSubs.length === 1) {
+          buyerTarget = matchedBuyerSubs[0];
+        } else if (matchedBuyerSubs.length > 1) {
+          buyerAllowedSubIds = matchedBuyerSubs.map(function (f) { return f.getId(); });
+        } else {
+          buyerTarget = null;
+        }
+      }
+      if (photoTarget) {
+        const matchedPhotoSubs = [];
+        userScope.subCompanies.forEach(function (subName) {
+          const sf = findCompanySubfolder_(photoTarget, subName);
+          if (sf && matchedPhotoSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedPhotoSubs.push(sf);
+        });
+        if (matchedPhotoSubs.length === 1) {
+          photoTarget = matchedPhotoSubs[0];
+        } else if (matchedPhotoSubs.length > 1) {
+          photoAllowedSubIds = matchedPhotoSubs.map(function (f) { return f.getId(); });
+        } else {
+          photoTarget = null;
+        }
+      }
+    }
+  }
+
+  const isViewer = (!isAdmin && userScope && userScope.role === 'viewer');
+  const hideDeploy = (!isAdmin && userScope && Boolean(userScope.hideDeploy));
+
+  return {
+    deploy: {
+      key: 'deploy',
+      label: '배포폴더',
+      folderId: hideDeploy ? '' : deployFolder.getId(),
+      folderName: hideDeploy ? '' : deployFolder.getName(),
+      canEdit: isAdmin,
+      locked: hideDeploy,
+      hidden: hideDeploy,
+    },
+    buyer: {
+      key: 'buyer',
+      label: (userScope && userScope.scopeMode === 'sub_only') ? '하위기업 공유폴더' : '주기업 공유폴더',
+      folderId: buyerTarget ? buyerTarget.getId() : '',
+      folderName: buyerTarget ? buyerTarget.getName() : '',
+      canEdit: !!buyerTarget && !isViewer,
+      locked: !buyerTarget,
+      allowedSubFolderIds: buyerAllowedSubIds,
+    },
+    photo: {
+      key: 'photo',
+      label: (userScope && userScope.scopeMode === 'sub_only') ? '하위기업 사진폴더' : '사진공유폴더',
+      folderId: photoTarget ? photoTarget.getId() : '',
+      folderName: photoTarget ? photoTarget.getName() : '',
+      canEdit: !!photoTarget && !isViewer,
+      locked: !photoTarget,
+      allowedSubFolderIds: photoAllowedSubIds,
+    },
+  };
+}
+
+function findCompanySubfolder_(parentFolder, companyName) {
+  const target = normalizeName_(companyName);
+  if (!target) return null;
+
+  // 1) Drive REST API v3로 일반 폴더 + 구글 드라이브 바로가기(.lnk / shortcut) 모두 조회 (공유 드라이브 포함)
+  try {
+    const parentId = parentFolder.getId();
+    const q = "'" + parentId + "' in parents and trashed = false and (mimeType = 'application/vnd.google-apps.folder' or mimeType = 'application/vnd.google-apps.shortcut')";
+    const fields = 'files(id,name,mimeType,shortcutDetails(targetId,targetMimeType))';
+    const url = 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q)
+      + '&fields=' + encodeURIComponent(fields)
+      + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true';
+    const resp = UrlFetchApp.fetch(url, {
+      method: 'get',
+      headers: driveApiHeaders_(),
+      muteHttpExceptions: true,
+    });
+    if (resp.getResponseCode() === 200) {
+      const parsed = JSON.parse(resp.getContentText());
+      const items = parsed.files || [];
+      let exactId = '';
+      let partialId = '';
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        let resolvedId = it.id;
+        if (it.mimeType === 'application/vnd.google-apps.shortcut') {
+          const sd = it.shortcutDetails || {};
+          if (sd.targetMimeType !== 'application/vnd.google-apps.folder' || !sd.targetId) continue;
+          resolvedId = sd.targetId;
+        }
+        const fname = normalizeName_(it.name);
+        if (!fname) continue;
+        if (fname === target) {
+          exactId = resolvedId;
+          break;
+        }
+        if (fname.indexOf(target) !== -1 || target.indexOf(fname) !== -1) {
+          if (!partialId) partialId = resolvedId;
+        }
+      }
+      const matchedId = exactId || partialId;
+      if (matchedId) return DriveApp.getFolderById(matchedId);
+      return null;
+    }
+  } catch (e) {}
+
+  // 2) 폴백: DriveApp 일반 폴더 순회
+  const folders = parentFolder.getFolders();
+  let partialMatch = null;
+  while (folders.hasNext()) {
+    const f = folders.next();
+    const fname = normalizeName_(f.getName());
+    if (fname === target) return f;
+    if (fname.indexOf(target) !== -1 || target.indexOf(fname) !== -1) {
+      if (!partialMatch) partialMatch = f;
+    }
+  }
+  return partialMatch;
+}
+
+function normalizeName_(str) {
+  return String(str || '')
+    .replace(/\.lnk$/i, '')
+    .replace(/^\d+[\.\-_\s]*/, '')
+    .replace(/[\s\(\)\[\]주식회사㈜]/g, '')
+    .toLowerCase();
+}
+
+/* ============================================================================
+ * 2. 보안 검증 (password.csv 주기업 변경 즉시 반영)
+ * ============================================================================ */
+
+function requireSession_(sessionToken) {
+  if (!sessionToken) throw new Error('로그인이 필요합니다.');
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'SESSION_' + sessionToken;
+  const raw = cache.get(cacheKey);
+  if (!raw) throw new Error('세션이 만료되었습니다. 다시 로그인해 주세요.');
+  const session = JSON.parse(raw);
+
+  // password.csv가 수정되었거나 정책 버전이 갱신되었으면 기존 세션을 즉시 재검증 (정지/삭제 즉시 차단, 주기업 변경 즉시 반영)
+  try {
+    const csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
+    if (session.authPolicyVersion !== 'v5.4' || !session.csvUpdatedMs || session.csvUpdatedMs !== csvUpdatedMs) {
+      const accountsMap = loadAllowedAccountsFromCsv_();
+      const accountRecord = accountsMap[session.email];
+      if (!session.isAdmin && !accountRecord) {
+        cache.remove(cacheKey);
+        throw new Error('계정 권한이 변경되었거나 해제되었습니다. 세션이 종료되었으니 다시 로그인해 주세요.');
+      }
+      if (!session.isAdmin && accountRecord && accountRecord.suspended) {
+        cache.remove(cacheKey);
+        throw new Error('정지된 계정입니다. 세션이 종료되었으니 관리자에게 문의하세요.');
+      }
+      const rawCompany = accountRecord ? accountRecord.companyName : (session.isAdmin ? '관리자(전체)' : '');
+      const latestCompany = String(rawCompany || '').replace(/\.lnk$/i, '').trim();
+      if (latestCompany !== session.companyName || !session.csvUpdatedMs) {
+        session.companyName = latestCompany;
+        const latestAuthMeta = readAuthMetaPortal_();
+  const latestScope = (!session.isAdmin && latestAuthMeta && latestAuthMeta.userAccessScopes && latestAuthMeta.userAccessScopes[session.email])
+    ? latestAuthMeta.userAccessScopes[session.email]
+    : null;
+  session.userScope = latestScope;
+  session.fileFilter = latestScope ? { allowedExts: latestScope.allowedExts || [], nameKeywords: latestScope.nameKeywords || [] } : null;
+  session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
+      }
+      session.csvUpdatedMs = csvUpdatedMs;
+      session.authPolicyVersion = 'v5.4';
+      cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
+    }
+  } catch (e) {
+    const msg = String((e && e.message) || e || '');
+    if (
+      msg.indexOf('계정 권한이 변경') !== -1 ||
+      msg.indexOf('정지된 계정') !== -1 ||
+      msg.indexOf('세션이 종료') !== -1
+    ) {
+      throw e;
+    }
+  }
+
+  return session;
+}
+
+function isRootFolderId_(session, itemId) {
+  if (!itemId) return false;
+  return Object.keys(session.roots).some(function (k) {
+    return session.roots[k].folderId && session.roots[k].folderId === itemId;
+  });
+}
+
+/* ============================================================================
+ * 2-B. 초고속 Drive REST API v3 병렬 배치 엔진 (v4.9)
+ * ============================================================================ */
+var ACCESS_VERIFY_CACHE_ = {};
+
+function driveApiHeaders_() {
+  return { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+}
+
+function driveApiFetchAllChunked_(requests, chunkSize) {
+  const size = chunkSize || 15;
+  const results = [];
+  for (let i = 0; i < requests.length; i += size) {
+    const slice = requests.slice(i, i + size);
+    const resList = UrlFetchApp.fetchAll(slice);
+    for (let j = 0; j < resList.length; j++) results.push(resList[j]);
+  }
+  return results;
+}
+
+function driveApiListChildrenFast_(folderId, onlyFolders) {
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files';
+  const headers = driveApiHeaders_();
+  const qParts = ["'" + folderId + "' in parents", 'trashed = false'];
+  if (onlyFolders) qParts.push("mimeType = 'application/vnd.google-apps.folder'");
+  const q = qParts.join(' and ');
+  const fields = onlyFolders
+    ? 'nextPageToken,files(id,name,modifiedTime,webViewLink)'
+    : 'nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,thumbnailLink)';
+
+  const allFiles = [];
+  let pageToken = '';
+  let pageGuard = 0;
+  while (pageGuard < 10) {
+    pageGuard++;
+    let url = baseUrl + '?q=' + encodeURIComponent(q)
+      + '&fields=' + encodeURIComponent(fields)
+      + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true';
+    if (pageToken) url += '&pageToken=' + encodeURIComponent(pageToken);
+    const resp = UrlFetchApp.fetch(url, {
+      method: 'get',
+      headers: headers,
+      muteHttpExceptions: true,
+    });
+    if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
+      throw new Error('Drive REST list failed: ' + resp.getResponseCode());
+    }
+    const json = JSON.parse(resp.getContentText() || '{}');
+    const items = json.files || [];
+    for (let i = 0; i < items.length; i++) allFiles.push(items[i]);
+    if (!json.nextPageToken) break;
+    pageToken = json.nextPageToken;
+  }
+  return allFiles;
+}
+
+function isPhotoMeta_(f) {
+  const mime = String(f.mimeType || '').toLowerCase();
+  if (mime.indexOf('image/') === 0) return true;
+  const name = String(f.name || '');
+  const dot = name.lastIndexOf('.');
+  if (dot === -1) return false;
+  const ext = name.slice(dot + 1).toLowerCase();
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'tif', 'tiff'].indexOf(ext) !== -1;
+}
+
+function countPhotosParallelFast_(folderItems, maxDepth) {
+  if (!folderItems || !folderItems.length) return {};
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files';
+  const fields = encodeURIComponent('files(id,name,mimeType)');
+  const counts = {};
+  const subFolderJobs = []; // { rootId, subId }
+
+  // 1단계: 모든 대상 폴더의 직하 파일 및 하위 폴더를 병렬 1회 배치 조회
+  const reqs1 = folderItems.map(function (it) {
+    counts[it.id] = 0;
+    const q = "'" + it.id + "' in parents and trashed = false";
+    return {
+      url: baseUrl + '?q=' + encodeURIComponent(q) + '&fields=' + fields + '&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true',
+      method: 'get',
+      headers: headers,
+      muteHttpExceptions: true,
+    };
+  });
+
+  const res1 = driveApiFetchAllChunked_(reqs1, 15);
+  for (let i = 0; i < res1.length; i++) {
+    const r = res1[i];
+    if (r.getResponseCode() < 200 || r.getResponseCode() >= 300) throw new Error('Parallel count step1 failed');
+    const json = JSON.parse(r.getContentText() || '{}');
+    const children = json.files || [];
+    const ownerId = folderItems[i].id;
+    for (let j = 0; j < children.length; j++) {
+      const ch = children[j];
+      if (ch.mimeType === 'application/vnd.google-apps.folder') {
+        if (maxDepth > 0 && !isExcludedPhotoCountFolder_(ch.name)) {
+          subFolderJobs.push({ ownerId: ownerId, folderId: ch.id });
+        }
+      } else if (isPhotoMeta_(ch)) {
+        counts[ownerId]++;
+      }
+    }
+  }
+
+  // 2단계: 점검항목 폴더들(하위 폴더)의 사진을 병렬 배치 조회
+  if (subFolderJobs.length > 0 && maxDepth > 0) {
+    const subReqs = subFolderJobs.map(function (job) {
+      const q = "'" + job.folderId + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'";
+      return {
+        url: baseUrl + '?q=' + encodeURIComponent(q) + '&fields=' + fields + '&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true',
+        method: 'get',
+        headers: headers,
+        muteHttpExceptions: true,
+      };
+    });
+    const subRes = driveApiFetchAllChunked_(subReqs, 15);
+    for (let i = 0; i < subRes.length; i++) {
+      const r = subRes[i];
+      if (r.getResponseCode() < 200 || r.getResponseCode() >= 300) continue;
+      const json = JSON.parse(r.getContentText() || '{}');
+      const files = json.files || [];
+      const ownerId = subFolderJobs[i].ownerId;
+      for (let j = 0; j < files.length; j++) {
+        if (isPhotoMeta_(files[j])) counts[ownerId]++;
+      }
+    }
+  }
+  return counts;
+}
+
+function serializeDriveApiFile_(f) {
+  const id = f.id;
+  const name = f.name || '';
+  const mime = f.mimeType || 'application/octet-stream';
+  const ext = name.indexOf('.') !== -1 ? name.split('.').pop().toLowerCase() : '';
+  const isImage = mime.indexOf('image/') === 0;
+  const isGoogleDoc = mime.indexOf('application/vnd.google-apps.') === 0;
+  const isTextEditable = !isGoogleDoc && CONFIG.EDITABLE_EXTENSIONS.indexOf(ext) !== -1;
+
+  return {
+    id: id,
+    name: name,
+    isFolder: false,
+    mimeType: mime,
+    ext: ext,
+    size: Number(f.size || 0),
+    updatedAt: f.modifiedTime || '',
+    webUrl: f.webViewLink || ('https://drive.google.com/file/d/' + id + '/view'),
+    downloadUrl: getDirectDownloadUrl_(id, mime),
+    thumbnailUrl: isImage ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
+    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+    isImage: isImage,
+    isGoogleDoc: isGoogleDoc,
+    isTextEditable: isTextEditable,
+  };
+}
+
+function fetchParentsBatchFast_(items) {
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
+  const reqs = items.map(function (it) {
+    return {
+      url: baseUrl + encodeURIComponent(it.id) + '?fields=id,name,parents&supportsAllDrives=true',
+      method: 'get',
+      headers: headers,
+      muteHttpExceptions: true,
+    };
+  });
+  const resList = driveApiFetchAllChunked_(reqs, 15);
+  const map = {};
+  for (let i = 0; i < resList.length; i++) {
+    const r = resList[i];
+    if (r.getResponseCode() >= 200 && r.getResponseCode() < 300) {
+      const json = JSON.parse(r.getContentText() || '{}');
+      map[items[i].id] = { name: json.name || items[i].name || '', parents: json.parents || [] };
+    }
+  }
+  return map;
+}
+
+function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
+  if (!itemId) throw new Error('접근 권한이 없는 폴더 또는 파일입니다.');
+  const cacheKey = (session.email || '') + ':' + itemId + ':' + (isFolder ? 'D' : 'F');
+  if (ACCESS_VERIFY_CACHE_[cacheKey]) {
+    const cachedRoot = ACCESS_VERIFY_CACHE_[cacheKey];
+    if (requireWrite && !cachedRoot.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+    return cachedRoot;
+  }
+  const allowedRootIds = {};
+  Object.keys(session.roots).forEach(function (k) {
+    const r = session.roots[k];
+    if (r && r.folderId) allowedRootIds[r.folderId] = r;
+  });
+
+  const allowedSubRootIds = {};
+  Object.keys(session.roots).forEach(function (k) {
+    const r = session.roots[k];
+    if (r && Array.isArray(r.allowedSubFolderIds) && r.allowedSubFolderIds.length > 0) {
+      r.allowedSubFolderIds.forEach(function (sid) { allowedSubRootIds[sid] = r; });
+    }
+  });
+
+  if (isFolder && allowedSubRootIds[itemId]) {
+    const subRootInfo = allowedSubRootIds[itemId];
+    ACCESS_VERIFY_CACHE_[cacheKey] = subRootInfo;
+    if (requireWrite && !subRootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+    return subRootInfo;
+  }
+
+  if (isFolder && allowedRootIds[itemId]) {
+    const rootInfo = allowedRootIds[itemId];
+    if (requireWrite && Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0) {
+      throw new Error('하위기업 전용 계정은 상위 주기업 루트에 직접 쓰기할 수 없습니다.');
+    }
+    ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
+    if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+    return rootInfo;
+  }
+
+  let currentParents = isFolder
+    ? DriveApp.getFolderById(itemId).getParents()
+    : DriveApp.getFileById(itemId).getParents();
+
+  const visited = {};
+  const queue = [];
+  while (currentParents.hasNext()) queue.push(currentParents.next());
+
+  let depth = 0;
+  while (queue.length > 0 && depth < 50) {
+    const parent = queue.shift();
+    const pid = parent.getId();
+    if (visited[pid]) continue;
+    visited[pid] = true;
+    depth++;
+
+    if (allowedSubRootIds[pid]) {
+      const subRootInfo = allowedSubRootIds[pid];
+      ACCESS_VERIFY_CACHE_[cacheKey] = subRootInfo;
+      if (requireWrite && !subRootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+      return subRootInfo;
+    }
+    if (allowedRootIds[pid]) {
+      const rootInfo = allowedRootIds[pid];
+      if (Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0) {
+        throw new Error('허용되지 않은 하위기업 폴더 또는 파일입니다.');
+      }
+      ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
+      if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+      return rootInfo;
+    }
+
+    const gp = parent.getParents();
+    while (gp.hasNext()) queue.push(gp.next());
+  }
+
+  throw new Error('접근 권한이 없는 폴더 또는 파일입니다.');
+}
+
+function isFolderDescendantOf_(candidateFolderId, ancestorFolderId) {
+  if (candidateFolderId === ancestorFolderId) return true;
+  const visited = {};
+  const queue = [];
+  const parents = DriveApp.getFolderById(candidateFolderId).getParents();
+  while (parents.hasNext()) queue.push(parents.next());
+
+  let guard = 0;
+  while (queue.length > 0 && guard < 40) {
+    guard++;
+    const p = queue.shift();
+    const pid = p.getId();
+    if (pid === ancestorFolderId) return true;
+    if (visited[pid]) continue;
+    visited[pid] = true;
+    const gp = p.getParents();
+    while (gp.hasNext()) queue.push(gp.next());
+  }
+  return false;
+}
+
+/* ============================================================================
+ * 3. 폴더 조회, 검색, 폴더 선택기
+ * ============================================================================ */
+
+function isInspectionFolderName_(name) {
+  return /^(?:A-)?.*_[유성정현]+(?:$|_|\d)/i.test(String(name || '').trim());
+}
+
+function isExcludedPhotoCountFolder_(name) {
+  const n = String(name || '').trim();
+  return /^_?휴지통/i.test(n) || n.indexOf('삭제대기') !== -1;
+}
+
+function isPhotoFile_(file) {
+  const mime = String(file.getMimeType() || '').toLowerCase();
+  if (mime.indexOf('image/') === 0) return true;
+  const name = String(file.getName() || '');
+  const dot = name.lastIndexOf('.');
+  if (dot === -1) return false;
+  const ext = name.slice(dot + 1).toLowerCase();
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'tif', 'tiff'].indexOf(ext) !== -1;
+}
+
+function countPhotosInFolder_(folder, maxDepth) {
+  let total = 0;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (!f.isTrashed() && isPhotoFile_(f)) total++;
+  }
+  if (maxDepth > 0) {
+    const subFolders = folder.getFolders();
+    while (subFolders.hasNext()) {
+      const sf = subFolders.next();
+      if (sf.isTrashed() || isExcludedPhotoCountFolder_(sf.getName())) continue;
+      total += countPhotosInFolder_(sf, maxDepth - 1);
+    }
+  }
+  return total;
+}
+
+// 숫자 자연 정렬 (1, 2, 3, ..., 10, 16, 19 순 — 배포/주기업/사진공유폴더 공통)
+function naturalCompare_(a, b) {
+  const sa = String(a || '').trim();
+  const sb = String(b || '').trim();
+  const re = /(\d+|\D+)/g;
+  const pa = sa.match(re) || [];
+  const pb = sb.match(re) || [];
+  const len = Math.min(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const ca = pa[i];
+    const cb = pb[i];
+    if (ca === cb) continue;
+    const na = /^\d+$/.test(ca);
+    const nb = /^\d+$/.test(cb);
+    if (na && nb) {
+      const diff = Number(ca) - Number(cb);
+      if (diff !== 0) return diff;
+      if (ca.length !== cb.length) return ca.length - cb.length;
+    } else if (na !== nb) {
+      return na ? -1 : 1;
+    } else {
+      const cmp = ca.localeCompare(cb, 'ko', { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+    }
+  }
+  return pa.length - pb.length;
+}
+
+function listFolder(sessionToken, rootKey, folderId) {
+  const session = requireSession_(sessionToken);
+  const rootInfo = session.roots[rootKey];
+  if (!rootInfo) throw new Error('유효하지 않은 폴더 탭입니다.');
+  if (!rootInfo.folderId) {
+    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 password.csv 2열(주기업명) 등록 및 업체 폴더 확인을 요청하세요.');
+  }
+
+  const targetId = folderId || rootInfo.folderId;
+  assertAccessAllowed_(session, targetId, true, false);
+
+  const folder = DriveApp.getFolderById(targetId);
+  const breadcrumbs = (targetId === rootInfo.folderId)
+    ? [{ id: rootInfo.folderId, name: rootInfo.label }]
+    : buildBreadcrumbs_(folder, rootInfo.folderId, rootInfo.label);
+
+  // 사진공유폴더의 대상설비 폴더(점검폴더 직하) 또는 점검항목 폴더(대상설비 직하)에만 사진 개수 집계
+  let photoCountDepth = -1;
+  if (rootKey === 'photo' && breadcrumbs.length >= 2) {
+    const currName = breadcrumbs[breadcrumbs.length - 1].name;
+    const parentName = breadcrumbs[breadcrumbs.length - 2].name;
+    if (isInspectionFolderName_(currName)) {
+      photoCountDepth = 2; // 현재 위치 = 점검 폴더 -> 자식 폴더 = 대상설비 폴더
+    } else if (isInspectionFolderName_(parentName)) {
+      photoCountDepth = 1; // 현재 위치 = 대상설비 폴더 -> 자식 폴더 = 점검항목 폴더
+    }
+  }
+
+  const folders = [];
+  const files = [];
+
+  try {
+    // 초고속 Drive REST API v3 단일 쿼리 (최대 500개 1회 호출)
+    const rawItems = driveApiListChildrenFast_(targetId, false);
+    for (let i = 0; i < rawItems.length; i++) {
+      const it = rawItems[i];
+      if (it.mimeType === 'application/vnd.google-apps.folder') {
+        folders.push({
+          id: it.id,
+          name: it.name || '',
+          isFolder: true,
+          updatedAt: it.modifiedTime || '',
+          webUrl: it.webViewLink || ('https://drive.google.com/drive/folders/' + it.id),
+        });
+      } else {
+        files.push(serializeDriveApiFile_(it));
+      }
+    }
+
+    if (photoCountDepth >= 0 && folders.length > 0) {
+      const countable = folders.filter(function (f) { return !isExcludedPhotoCountFolder_(f.name); });
+      if (countable.length > 0) {
+        try {
+          const countMap = countPhotosParallelFast_(countable, photoCountDepth === 2 ? 1 : 0);
+          for (let i = 0; i < countable.length; i++) {
+            countable[i].photoCount = countMap[countable[i].id] || 0;
+          }
+        } catch (eCount) {
+          for (let i = 0; i < countable.length; i++) {
+            countable[i].photoCount = countPhotosInFolder_(DriveApp.getFolderById(countable[i].id), photoCountDepth);
+          }
+        }
+      }
+    }
+  } catch (restErr) {
+    // REST API 일시 오류 시 기존 DriveApp 폴백
+    folders.length = 0;
+    files.length = 0;
+    const subFolders = folder.getFolders();
+    while (subFolders.hasNext()) {
+      const sf = subFolders.next();
+      if (sf.isTrashed()) continue;
+      const sfName = sf.getName();
+      const itemObj = {
+        id: sf.getId(),
+        name: sfName,
+        isFolder: true,
+        updatedAt: sf.getLastUpdated().toISOString(),
+        webUrl: sf.getUrl(),
+      };
+      if (photoCountDepth >= 0 && !isExcludedPhotoCountFolder_(sfName)) {
+        itemObj.photoCount = countPhotosInFolder_(sf, photoCountDepth);
+      }
+      folders.push(itemObj);
+    }
+    const subFiles = folder.getFiles();
+    while (subFiles.hasNext()) {
+      const f = subFiles.next();
+      if (f.isTrashed()) continue;
+      files.push(serializeFile_(f));
+    }
+  }
+
+  if (root && Array.isArray(root.allowedSubFolderIds) && root.allowedSubFolderIds.length > 0 && targetId === root.folderId) {
+    folders = folders.filter(function (f) { return root.allowedSubFolderIds.indexOf(f.id) !== -1; });
+    files = [];
+  }
+  if (!session.isAdmin && session.fileFilter) {
+    files = files.filter(function (f) { return matchesFileFilter_(f.name, session.fileFilter); });
+  }
+  folders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
+  files.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
+
+  return {
+    rootKey: rootKey,
+    canEdit: rootInfo.canEdit,
+    currentFolder: { id: folder.getId(), name: folder.getName() },
+    breadcrumbs: breadcrumbs,
+    folders: folders,
+    files: files,
+  };
+}
+
+function listSubfoldersForPicker(sessionToken, rootKey, folderId) {
+  const session = requireSession_(sessionToken);
+  const rootInfo = session.roots[rootKey];
+  if (!rootInfo) throw new Error('유효하지 않은 폴더 탭입니다.');
+  if (!rootInfo.folderId) throw new Error('배정된 ' + rootInfo.label + '가 없습니다.');
+  if (!rootInfo.canEdit) throw new Error('이 폴더에는 이동/복사할 수 없습니다.');
+
+  const targetId = folderId || rootInfo.folderId;
+  assertAccessAllowed_(session, targetId, true, true);
+
+  const folder = DriveApp.getFolderById(targetId);
+  let folders = [];
+  try {
+    const rawFolders = driveApiListChildrenFast_(targetId, true);
+    folders = rawFolders.map(function (sf) { return { id: sf.id, name: sf.name || '' }; });
+  } catch (e) {
+    const sfs = folder.getFolders();
+    while (sfs.hasNext()) {
+      const sf = sfs.next();
+      if (sf.isTrashed()) continue;
+      folders.push({ id: sf.getId(), name: sf.getName() });
+    }
+  }
+  folders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
+
+  return {
+    rootKey: rootKey,
+    currentFolder: { id: folder.getId(), name: folder.getName() },
+    breadcrumbs: (targetId === rootInfo.folderId) ? [{ id: rootInfo.folderId, name: rootInfo.label }] : buildBreadcrumbs_(folder, rootInfo.folderId, rootInfo.label),
+    folders: folders,
+  };
+}
+
+function searchInRoot(sessionToken, rootKey, keyword) {
+  const session = requireSession_(sessionToken);
+  const rootInfo = session.roots[rootKey];
+  if (!rootInfo) throw new Error('유효하지 않은 폴더 탭입니다.');
+  if (!rootInfo.folderId) {
+    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 password.csv 2열(주기업명) 등록을 요청하세요.');
+  }
+
+  const q = String(keyword || '').trim().toLowerCase();
+  if (!q) return listFolder(sessionToken, rootKey, rootInfo.folderId);
+
+  const matchedFiles = [];
+  const matchedFolders = [];
+  const maxResults = 60;
+
+  function walk_(folder, depth) {
+    if (depth > 4 || matchedFiles.length + matchedFolders.length >= maxResults) return;
+    const sfs = folder.getFolders();
+    while (sfs.hasNext()) {
+      const sf = sfs.next();
+      if (sf.isTrashed()) continue;
+      if (sf.getName().toLowerCase().indexOf(q) !== -1) {
+        matchedFolders.push({
+          id: sf.getId(),
+          name: sf.getName(),
+          isFolder: true,
+          updatedAt: sf.getLastUpdated().toISOString(),
+          webUrl: sf.getUrl(),
+          parentName: folder.getName(),
+        });
+      }
+      walk_(sf, depth + 1);
+    }
+
+    const fs = folder.getFiles();
+    while (fs.hasNext()) {
+      if (matchedFiles.length >= maxResults) break;
+      const f = fs.next();
+      if (f.isTrashed()) continue;
+      if (f.getName().toLowerCase().indexOf(q) !== -1) {
+        const item = serializeFile_(f);
+        item.parentName = folder.getName();
+        matchedFiles.push(item);
+      }
+    }
+  }
+
+  walk_(DriveApp.getFolderById(rootInfo.folderId), 0);
+
+  matchedFolders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
+  matchedFiles.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
+
+  return {
+    rootKey: rootKey,
+    canEdit: rootInfo.canEdit,
+    isSearchResult: true,
+    keyword: keyword,
+    breadcrumbs: [{ id: rootInfo.folderId, name: rootInfo.label }],
+    folders: matchedFolders,
+    files: matchedFiles,
+  };
+}
+
+function buildBreadcrumbs_(folder, rootId, rootLabel) {
+  const crumbs = [];
+  let curr = folder;
+  let guard = 0;
+  while (curr && guard < 15) {
+    guard++;
+    const cid = curr.getId();
+    if (cid === rootId) {
+      crumbs.unshift({ id: cid, name: rootLabel });
+      break;
+    }
+    crumbs.unshift({ id: cid, name: curr.getName() });
+    const parents = curr.getParents();
+    curr = parents.hasNext() ? parents.next() : null;
+  }
+  if (crumbs.length === 0 || crumbs[0].id !== rootId) {
+    crumbs.unshift({ id: rootId, name: rootLabel });
+  }
+  return crumbs;
+}
+
+function serializeFile_(file) {
+  const id = file.getId();
+  const name = file.getName();
+  const mime = file.getMimeType();
+  const ext = name.indexOf('.') !== -1 ? name.split('.').pop().toLowerCase() : '';
+  const isImage = mime.indexOf('image/') === 0;
+  const isGoogleDoc = mime.indexOf('application/vnd.google-apps.') === 0;
+  const isTextEditable = !isGoogleDoc && CONFIG.EDITABLE_EXTENSIONS.indexOf(ext) !== -1;
+
+  return {
+    id: id,
+    name: name,
+    isFolder: false,
+    mimeType: mime,
+    ext: ext,
+    size: file.getSize(),
+    updatedAt: file.getLastUpdated().toISOString(),
+    webUrl: file.getUrl(),
+    downloadUrl: getDirectDownloadUrl_(id, mime),
+    thumbnailUrl: isImage ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
+    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+    isImage: isImage,
+    isGoogleDoc: isGoogleDoc,
+    isTextEditable: isTextEditable,
+  };
+}
+
+function getDirectDownloadUrl_(fileId, mimeType) {
+  if (mimeType === 'application/vnd.google-apps.document') return 'https://docs.google.com/document/d/' + fileId + '/export?format=docx';
+  if (mimeType === 'application/vnd.google-apps.spreadsheet') return 'https://docs.google.com/spreadsheets/d/' + fileId + '/export?format=xlsx';
+  if (mimeType === 'application/vnd.google-apps.presentation') return 'https://docs.google.com/presentation/d/' + fileId + '/export/pptx';
+  return 'https://drive.google.com/uc?export=download&id=' + fileId;
+}
+
+/* ============================================================================
+ * 4. 다운로드 / 편집 / 업로드 / 이름변경 / 폴더생성 / 삭제 / 일괄 이동·복사·삭제
+ * ============================================================================ */
+
+function getDownloadData(sessionToken, fileId) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, fileId, false, false);
+  const file = DriveApp.getFileById(fileId);
+  if (!session.isAdmin && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+    throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
+  }
+  const mime = file.getMimeType();
+  const size = file.getSize();
+
+  reportPortalActivity_(session, 'file_download', file.getName(), 1, '포털 파일 다운로드 (' + Math.round(size / 1024) + 'KB)');
+  if (mime.indexOf('application/vnd.google-apps.') === 0 || size > 15 * 1024 * 1024) {
+    return { mode: 'url', fileName: file.getName(), downloadUrl: getDirectDownloadUrl_(fileId, mime) };
+  }
+
+  const blob = file.getBlob();
+  return {
+    mode: 'base64',
+    fileName: file.getName(),
+    mimeType: blob.getContentType() || 'application/octet-stream',
+    base64: Utilities.base64Encode(blob.getBytes()),
+  };
+}
+
+function getFileText(sessionToken, fileId) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, fileId, false, false);
+
+  const file = DriveApp.getFileById(fileId);
+  if (file.getSize() > CONFIG.MAX_TEXT_EDIT_BYTES) {
+    throw new Error('2MB를 초과하는 텍스트 파일은 인라인 편집을 지원하지 않습니다.');
+  }
+
+  const blob = file.getBlob();
+  let content = blob.getDataAsString('UTF-8');
+  let encoding = 'UTF-8';
+  if (content.indexOf('\uFFFD') !== -1) {
+    content = blob.getDataAsString('EUC-KR');
+    encoding = 'EUC-KR';
+  }
+  return { id: file.getId(), name: file.getName(), encoding: encoding, content: content };
+}
+
+function saveFileText(sessionToken, fileId, content) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, fileId, false, true);
+
+  const file = DriveApp.getFileById(fileId);
+  file.setContent(String(content || ''));
+  return serializeFile_(file);
+}
+
+function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, replaceFileId) {
+  const session = requireSession_(sessionToken);
+  const bytes = Utilities.base64Decode(base64Data);
+  const safeName = String(fileName || 'unnamed').trim();
+  const blob = Utilities.newBlob(bytes, mimeType || 'application/octet-stream', safeName);
+
+  if (replaceFileId) {
+    assertAccessAllowed_(session, replaceFileId, false, true);
+    const oldFile = DriveApp.getFileById(replaceFileId);
+    const parents = oldFile.getParents();
+    if (!parents.hasNext()) throw new Error('대상 파일의 상위 폴더를 찾을 수 없습니다.');
+    const newFile = parents.next().createFile(blob);
+    oldFile.setTrashed(true);
+    const isPhotoRep = /^image\/|video\//i.test(mimeType || '') || /\.(jpg|jpeg|png|webp|heic|mp4|mov)$/i.test(safeName);
+    reportPortalActivity_(session, isPhotoRep ? 'photo_upload' : 'file_upload', safeName, 1, '포털 파일 덮어쓰기 업로드');
+    return serializeFile_(newFile);
+  }
+
+  assertAccessAllowed_(session, folderId, true, true);
+  const created = DriveApp.getFolderById(folderId).createFile(blob);
+  const isPhotoNew = /^image\/|video\//i.test(mimeType || '') || /\.(jpg|jpeg|png|webp|heic|mp4|mov)$/i.test(safeName);
+  reportPortalActivity_(session, isPhotoNew ? 'photo_upload' : 'file_upload', safeName, 1, '포털 파일 업로드');
+  return serializeFile_(created);
+}
+
+function renameItem(sessionToken, itemId, isFolder, newName) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, itemId, isFolder, true);
+  const trimmed = String(newName || '').trim();
+  if (!trimmed) throw new Error('새 이름을 입력해 주세요.');
+
+  if (isFolder) {
+    const f = DriveApp.getFolderById(itemId);
+    const currentName = String(f.getName() || '').trim();
+    if (/_(mc|fc|pc)$/i.test(trimmed) && /^A-/i.test(currentName)) {
+      throw new Error('"' + currentName + '" 폴더는 이미 서류 생성이 완료(A-)된 상태입니다.');
+    }
+    f.setName(trimmed);
+    if (/_(mc|fc|pc)$/i.test(trimmed)) {
+      reportPortalActivity_(session, 'review_submit', trimmed, 1, '포털 검토완료 제출');
+    }
+    return { id: f.getId(), name: f.getName(), isFolder: true };
+  }
+  const f = DriveApp.getFileById(itemId);
+  f.setName(trimmed);
+  return serializeFile_(f);
+}
+
+function createFolder(sessionToken, parentId, folderName) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, parentId, true, true);
+  const trimmed = String(folderName || '').trim();
+  if (!trimmed) throw new Error('폴더 이름을 입력해 주세요.');
+
+  const created = DriveApp.getFolderById(parentId).createFolder(trimmed);
+  return {
+    id: created.getId(),
+    name: created.getName(),
+    isFolder: true,
+    updatedAt: created.getLastUpdated().toISOString(),
+    webUrl: created.getUrl(),
+  };
+}
+
+function trashItem(sessionToken, itemId, isFolder) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, itemId, isFolder, true);
+  if (isRootFolderId_(session, itemId)) {
+    throw new Error('최상위 공유폴더는 삭제할 수 없습니다.');
+  }
+  if (isFolder) DriveApp.getFolderById(itemId).setTrashed(true);
+  else DriveApp.getFileById(itemId).setTrashed(true);
+  return { deletedId: itemId };
+}
+
+/**
+ * 다중 항목 일괄 삭제 (휴지통 이동 - 병렬 고속 처리)
+ */
+function batchTrashItems(sessionToken, items) {
+  const session = requireSession_(sessionToken);
+  if (!items || !items.length) throw new Error('삭제할 항목이 없습니다.');
+
+  const validItems = items.filter(function (it) { return it && it.id && !isRootFolderId_(session, it.id); });
+  if (!validItems.length) return { deletedCount: 0 };
+
+  // 부모 ID를 배치 조회해 고유 부모만 1회씩 권한 검증
+  let parentMap = {};
+  try { parentMap = fetchParentsBatchFast_(validItems); } catch (e) {}
+
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
+  const reqs = [];
+  const reqItems = [];
+
+  for (let i = 0; i < validItems.length; i++) {
+    const it = validItems[i];
+    const meta = parentMap[it.id];
+    if (meta && meta.parents && meta.parents.length) {
+      assertAccessAllowed_(session, meta.parents[0], true, true);
+    } else {
+      assertAccessAllowed_(session, it.id, !!it.isFolder, true);
+    }
+    reqs.push({
+      url: baseUrl + encodeURIComponent(it.id) + '?supportsAllDrives=true',
+      method: 'patch',
+      contentType: 'application/json',
+      headers: headers,
+      payload: JSON.stringify({ trashed: true }),
+      muteHttpExceptions: true,
+    });
+    reqItems.push(it);
+  }
+
+  let count = 0;
+  try {
+    const resList = driveApiFetchAllChunked_(reqs, 15);
+    for (let i = 0; i < resList.length; i++) {
+      const code = resList[i].getResponseCode();
+      if (code >= 200 && code < 300) {
+        count++;
+      } else {
+        const it = reqItems[i];
+        if (it.isFolder) DriveApp.getFolderById(it.id).setTrashed(true);
+        else DriveApp.getFileById(it.id).setTrashed(true);
+        count++;
+      }
+    }
+  } catch (e) {
+    for (let i = 0; i < reqItems.length; i++) {
+      const it = reqItems[i];
+      if (it.isFolder) DriveApp.getFolderById(it.id).setTrashed(true);
+      else DriveApp.getFileById(it.id).setTrashed(true);
+      count++;
+    }
+  }
+  return { deletedCount: count };
+}
+
+/**
+ * 다중 항목 일괄 이동 (Drive REST API v3 병렬 고속 처리)
+ */
+function batchMoveItems(sessionToken, items, targetFolderId) {
+  const session = requireSession_(sessionToken);
+  if (!items || !items.length) throw new Error('이동할 항목이 없습니다.');
+  if (!targetFolderId) throw new Error('이동할 대상 폴더를 선택해 주세요.');
+
+  assertAccessAllowed_(session, targetFolderId, true, true);
+
+  let parentMap = {};
+  try { parentMap = fetchParentsBatchFast_(items); } catch (e) {}
+
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
+  const reqs = [];
+  const reqMeta = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (isRootFolderId_(session, it.id)) {
+      throw new Error('최상위 공유폴더는 이동할 수 없습니다.');
+    }
+    const meta = parentMap[it.id];
+    if (meta && meta.parents && meta.parents.length) {
+      assertAccessAllowed_(session, meta.parents[0], true, true);
+    } else {
+      assertAccessAllowed_(session, it.id, !!it.isFolder, true);
+    }
+    if (it.isFolder && isFolderDescendantOf_(targetFolderId, it.id)) {
+      throw new Error('폴더를 자기 자신이나 하위 폴더 안으로 이동할 수 없습니다.');
+    }
+
+    const oldParents = (meta && meta.parents && meta.parents.length) ? meta.parents.join(',') : '';
+    if (oldParents === targetFolderId) continue;
+
+    if (oldParents) {
+      reqs.push({
+        url: baseUrl + encodeURIComponent(it.id)
+          + '?addParents=' + encodeURIComponent(targetFolderId)
+          + '&removeParents=' + encodeURIComponent(oldParents)
+          + '&supportsAllDrives=true&fields=id',
+        method: 'patch',
+        contentType: 'application/json',
+        headers: headers,
+        payload: '{}',
+        muteHttpExceptions: true,
+      });
+      reqMeta.push(it);
+    } else {
+      // 부모 메타 미획득 항목은 DriveApp 직접 이동
+      const tf = DriveApp.getFolderById(targetFolderId);
+      if (it.isFolder) DriveApp.getFolderById(it.id).moveTo(tf);
+      else DriveApp.getFileById(it.id).moveTo(tf);
+    }
+  }
+
+  let movedCount = items.length - reqs.length;
+  if (reqs.length > 0) {
+    const resList = driveApiFetchAllChunked_(reqs, 15);
+    let fallbackTarget = null;
+    for (let i = 0; i < resList.length; i++) {
+      const code = resList[i].getResponseCode();
+      if (code >= 200 && code < 300) {
+        movedCount++;
+      } else {
+        if (!fallbackTarget) fallbackTarget = DriveApp.getFolderById(targetFolderId);
+        const it = reqMeta[i];
+        if (it.isFolder) DriveApp.getFolderById(it.id).moveTo(fallbackTarget);
+        else DriveApp.getFileById(it.id).moveTo(fallbackTarget);
+        movedCount++;
+      }
+    }
+  }
+  return { movedCount: movedCount };
+}
+
+/**
+ * 다중 항목 일괄 복사 (Drive REST API v3 병렬 고속 처리 + 폴더 내부 병렬 복사)
+ */
+function batchCopyItems(sessionToken, items, targetFolderId) {
+  const session = requireSession_(sessionToken);
+  if (!items || !items.length) throw new Error('복사할 항목이 없습니다.');
+  if (!targetFolderId) throw new Error('복사할 대상 폴더를 선택해 주세요.');
+
+  assertAccessAllowed_(session, targetFolderId, true, true);
+
+  let parentMap = {};
+  try { parentMap = fetchParentsBatchFast_(items); } catch (e) {}
+
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
+  const fileCopyReqs = [];
+  const fileCopyMeta = [];
+  const folderItems = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const meta = parentMap[it.id];
+    if (meta && meta.parents && meta.parents.length) {
+      assertAccessAllowed_(session, meta.parents[0], true, false);
+    } else {
+      assertAccessAllowed_(session, it.id, !!it.isFolder, false);
+    }
+
+    const sameParent = !!(meta && meta.parents && meta.parents.indexOf(targetFolderId) !== -1);
+    const origName = (meta && meta.name) ? meta.name : (it.name || '');
+
+    if (it.isFolder) {
+      if (isFolderDescendantOf_(targetFolderId, it.id)) {
+        throw new Error('폴더를 자기 자신이나 하위 폴더 안으로 복사할 수 없습니다.');
+      }
+      folderItems.push({ id: it.id, name: origName, sameParent: sameParent });
+    } else {
+      const copyName = sameParent ? appendCopySuffix_(origName) : origName;
+      fileCopyReqs.push({
+        url: baseUrl + encodeURIComponent(it.id) + '/copy?supportsAllDrives=true&fields=id',
+        method: 'post',
+        contentType: 'application/json',
+        headers: headers,
+        payload: JSON.stringify({ name: copyName, parents: [targetFolderId] }),
+        muteHttpExceptions: true,
+      });
+      fileCopyMeta.push({ id: it.id, copyName: copyName });
+    }
+  }
+
+  let copiedCount = 0;
+
+  // 1) 선택된 파일들을 15개씩 병렬 복사
+  if (fileCopyReqs.length > 0) {
+    const resList = driveApiFetchAllChunked_(fileCopyReqs, 15);
+    let fallbackTarget = null;
+    for (let i = 0; i < resList.length; i++) {
+      const code = resList[i].getResponseCode();
+      if (code >= 200 && code < 300) {
+        copiedCount++;
+      } else {
+        if (!fallbackTarget) fallbackTarget = DriveApp.getFolderById(targetFolderId);
+        const m = fileCopyMeta[i];
+        DriveApp.getFileById(m.id).makeCopy(m.copyName, fallbackTarget);
+        copiedCount++;
+      }
+    }
+  }
+
+  // 2) 선택된 폴더들을 내부 파일 병렬 복사 엔진으로 고속 복사
+  for (let i = 0; i < folderItems.length; i++) {
+    const fi = folderItems[i];
+    const copyName = fi.sameParent ? (fi.name + ' (사본)') : fi.name;
+    copyFolderRecursiveFast_(fi.id, targetFolderId, copyName, 0);
+    copiedCount++;
+  }
+
+  return { copiedCount: copiedCount };
+}
+
+function isSameParent_(driveItem, targetFolderId) {
+  const parents = driveItem.getParents();
+  while (parents.hasNext()) {
+    if (parents.next().getId() === targetFolderId) return true;
+  }
+  return false;
+}
+
+function appendCopySuffix_(fileName) {
+  const dot = fileName.lastIndexOf('.');
+  if (dot > 0) return fileName.substring(0, dot) + ' (사본)' + fileName.substring(dot);
+  return fileName + ' (사본)';
+}
+
+function copyFolderRecursiveFast_(srcFolderId, destParentId, newName, depth) {
+  if (depth > 5) return;
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files';
+
+  // 새 대상 폴더 생성 (REST API)
+  const createResp = UrlFetchApp.fetch(baseUrl + '?supportsAllDrives=true&fields=id', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: headers,
+    payload: JSON.stringify({
+      name: newName,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [destParentId],
+    }),
+    muteHttpExceptions: true,
+  });
+
+  if (createResp.getResponseCode() < 200 || createResp.getResponseCode() >= 300) {
+    // 폴백: DriveApp
+    copyFolderRecursive_(DriveApp.getFolderById(srcFolderId), DriveApp.getFolderById(destParentId), newName, depth);
+    return;
+  }
+  const newFolderId = JSON.parse(createResp.getContentText() || '{}').id;
+  if (!newFolderId) return;
+
+  // 원본 폴더 내부 항목 1회 조회
+  const children = driveApiListChildrenFast_(srcFolderId, false);
+  const subFolders = [];
+  const fileCopyReqs = [];
+  const fileCopyMeta = [];
+
+  for (let i = 0; i < children.length; i++) {
+    const ch = children[i];
+    if (ch.mimeType === 'application/vnd.google-apps.folder') {
+      subFolders.push(ch);
+    } else {
+      fileCopyReqs.push({
+        url: baseUrl + '/' + encodeURIComponent(ch.id) + '/copy?supportsAllDrives=true&fields=id',
+        method: 'post',
+        contentType: 'application/json',
+        headers: headers,
+        payload: JSON.stringify({ name: ch.name, parents: [newFolderId] }),
+        muteHttpExceptions: true,
+      });
+      fileCopyMeta.push(ch);
+    }
+  }
+
+  // 폴더 내 모든 파일을 15개씩 병렬 복사
+  if (fileCopyReqs.length > 0) {
+    const resList = driveApiFetchAllChunked_(fileCopyReqs, 15);
+    let fallbackFolder = null;
+    for (let i = 0; i < resList.length; i++) {
+      if (resList[i].getResponseCode() < 200 || resList[i].getResponseCode() >= 300) {
+        if (!fallbackFolder) fallbackFolder = DriveApp.getFolderById(newFolderId);
+        DriveApp.getFileById(fileCopyMeta[i].id).makeCopy(fileCopyMeta[i].name, fallbackFolder);
+      }
+    }
+  }
+
+  for (let i = 0; i < subFolders.length; i++) {
+    copyFolderRecursiveFast_(subFolders[i].id, newFolderId, subFolders[i].name, depth + 1);
+  }
+}
+
+function copyFolderRecursive_(srcFolder, destParent, newName, depth) {
+  if (depth > 5) return;
+  const newFolder = destParent.createFolder(newName);
+  const files = srcFolder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (!f.isTrashed()) f.makeCopy(f.getName(), newFolder);
+  }
+  const subFolders = srcFolder.getFolders();
+  while (subFolders.hasNext()) {
+    const sf = subFolders.next();
+    if (!sf.isTrashed()) copyFolderRecursive_(sf, newFolder, sf.getName(), depth + 1);
+  }
+}
+/* ============================================================================
+ * 5. v5.6 폴더 통째로 ZIP 다운로드 및 폴더 구조 드래그앤드롭 업로드 지원
+ * ============================================================================ */
+
+function sanitizeZipSegment_(name) {
+  const cleaned = String(name || 'unnamed').replace(/[\\/:*?"<>|\r\n]+/g, '_').trim();
+  if (!cleaned || cleaned === '.' || cleaned === '..') return 'unnamed';
+  return cleaned;
+}
+
+function getExportInfoForGoogleMime_(mimeType, fileName) {
+  const safe = sanitizeZipSegment_(fileName);
+  if (mimeType === 'application/vnd.google-apps.document') {
+    return {
+      exportMime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      exportName: /\.docx$/i.test(safe) ? safe : (safe + '.docx')
+    };
+  }
+  if (mimeType === 'application/vnd.google-apps.spreadsheet') {
+    return {
+      exportMime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      exportName: /\.xlsx$/i.test(safe) ? safe : (safe + '.xlsx')
+    };
+  }
+  if (mimeType === 'application/vnd.google-apps.presentation') {
+    return {
+      exportMime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      exportName: /\.pptx$/i.test(safe) ? safe : (safe + '.pptx')
+    };
+  }
+  return null;
+}
+
+function ensureUniqueZipPath_(usedSet, relPath) {
+  const lower = relPath.toLowerCase();
+  if (!usedSet[lower]) {
+    usedSet[lower] = true;
+    return relPath;
+  }
+  const slashIdx = relPath.lastIndexOf('/');
+  const dir = slashIdx !== -1 ? relPath.slice(0, slashIdx + 1) : '';
+  const base = slashIdx !== -1 ? relPath.slice(slashIdx + 1) : relPath;
+  const dotIdx = base.lastIndexOf('.');
+  const stem = dotIdx > 0 ? base.slice(0, dotIdx) : base;
+  const ext = dotIdx > 0 ? base.slice(dotIdx) : '';
+  let n = 2;
+  while (true) {
+    const candidate = dir + stem + ' (' + n + ')' + ext;
+    if (!usedSet[candidate.toLowerCase()]) {
+      usedSet[candidate.toLowerCase()] = true;
+      return candidate;
+    }
+    n++;
+  }
+}
+
+function listItemsForDownload(sessionToken, items) {
+  const session = requireSession_(sessionToken);
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error('다운로드할 항목을 선택해 주세요.');
+  }
+
+  const MAX_FILES = 500;
+  const MAX_DEPTH = 10;
+  const files = [];
+  const emptyFolders = [];
+  const usedPaths = {};
+  let totalSize = 0;
+  let truncated = false;
+
+  const queue = [];
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!it || !it.id) continue;
+    const isFolder = !!it.isFolder;
+    assertAccessAllowed_(session, it.id, isFolder, false);
+
+    if (isFolder) {
+      let folderName = it.name;
+      if (!folderName) {
+        folderName = DriveApp.getFolderById(it.id).getName();
+      }
+      queue.push({ id: it.id, prefix: sanitizeZipSegment_(folderName), depth: 0 });
+    } else {
+      const f = DriveApp.getFileById(it.id);
+      const mime = f.getMimeType();
+      const rawName = f.getName();
+      const exp = getExportInfoForGoogleMime_(mime, rawName);
+      if (mime.indexOf('application/vnd.google-apps.') === 0 && !exp) {
+        continue;
+      }
+      const size = f.getSize();
+      const relPath = ensureUniqueZipPath_(usedPaths, exp ? exp.exportName : sanitizeZipSegment_(rawName));
+      files.push({
+        id: it.id,
+        name: exp ? exp.exportName : rawName,
+        path: relPath,
+        size: size,
+        mimeType: mime,
+        downloadUrl: getDirectDownloadUrl_(it.id, mime)
+      });
+      totalSize += size;
+    }
+  }
+
+  // BFS 레벨별 Drive REST API 병렬 스캔
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files';
+  const fields = 'nextPageToken,files(id,name,mimeType,size)';
+
+  let currentLevel = queue;
+  while (currentLevel.length > 0 && !truncated) {
+    const nextLevel = [];
+    const reqs = currentLevel.map(function (node) {
+      const q = "'" + node.id + "' in parents and trashed = false";
+      const url = baseUrl + '?q=' + encodeURIComponent(q)
+        + '&fields=' + encodeURIComponent(fields)
+        + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true';
+      return { url: url, method: 'get', headers: headers, muteHttpExceptions: true };
+    });
+
+    const responses = driveApiFetchAllChunked_(reqs, 15);
+    for (let i = 0; i < responses.length; i++) {
+      const node = currentLevel[i];
+      const resp = responses[i];
+      let children = [];
+      if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
+        const json = JSON.parse(resp.getContentText() || '{}');
+        children = json.files || [];
+        // 500개 초과 폴더는 추가 페이지 로드
+        let nextPage = json.nextPageToken || '';
+        let guard = 0;
+        while (nextPage && guard < 5) {
+          guard++;
+          const q = "'" + node.id + "' in parents and trashed = false";
+          const nextUrl = baseUrl + '?q=' + encodeURIComponent(q)
+            + '&fields=' + encodeURIComponent(fields)
+            + '&pageSize=500&supportsAllDrives=true&includeItemsFromAllDrives=true&pageToken=' + encodeURIComponent(nextPage);
+          const nResp = UrlFetchApp.fetch(nextUrl, { method: 'get', headers: headers, muteHttpExceptions: true });
+          if (nResp.getResponseCode() < 200 || nResp.getResponseCode() >= 300) break;
+          const nJson = JSON.parse(nResp.getContentText() || '{}');
+          children = children.concat(nJson.files || []);
+          nextPage = nJson.nextPageToken || '';
+        }
+      }
+
+      if (children.length === 0) {
+        emptyFolders.push(node.prefix);
+        continue;
+      }
+
+      for (let j = 0; j < children.length; j++) {
+        const ch = children[j];
+        const chMime = ch.mimeType || '';
+        if (chMime === 'application/vnd.google-apps.folder') {
+          if (node.depth + 1 <= MAX_DEPTH) {
+            nextLevel.push({
+              id: ch.id,
+              prefix: node.prefix + '/' + sanitizeZipSegment_(ch.name),
+              depth: node.depth + 1
+            });
+          }
+        } else {
+          if (files.length >= MAX_FILES) {
+            truncated = true;
+            break;
+          }
+          const exp = getExportInfoForGoogleMime_(chMime, ch.name);
+          if (chMime.indexOf('application/vnd.google-apps.') === 0 && !exp) {
+            continue;
+          }
+          const size = Number(ch.size || 0);
+          const rawPath = node.prefix + '/' + (exp ? exp.exportName : sanitizeZipSegment_(ch.name));
+          const uniquePath = ensureUniqueZipPath_(usedPaths, rawPath);
+          files.push({
+            id: ch.id,
+            name: exp ? exp.exportName : (ch.name || 'unnamed'),
+            path: uniquePath,
+            size: size,
+            mimeType: chMime,
+            downloadUrl: getDirectDownloadUrl_(ch.id, chMime)
+          });
+          totalSize += size;
+        }
+      }
+      if (truncated) break;
+    }
+    currentLevel = nextLevel;
+  }
+
+  let zipBaseName = 'AuDoc_다운로드';
+  if (items.length === 1 && items[0].name) {
+    zipBaseName = sanitizeZipSegment_(items[0].name);
+  } else if (items.length > 1) {
+    const first = sanitizeZipSegment_(items[0].name || '선택항목');
+    zipBaseName = first + '_외_' + (items.length - 1) + '건';
+  }
+
+  reportPortalActivity_(
+    session,
+    'folder_download',
+    zipBaseName,
+    files.length,
+    '포털 폴더/일괄 ZIP 다운로드 (' + files.length + '개 파일, ' + Math.round(totalSize / 1024) + 'KB)'
+  );
+
+  return {
+    zipName: zipBaseName + '.zip',
+    files: files,
+    emptyFolders: emptyFolders,
+    totalSize: totalSize,
+    truncated: truncated
+  };
+}
+
+function getFileBlobForZip(sessionToken, fileId) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, fileId, false, false);
+
+  const file = DriveApp.getFileById(fileId);
+  const mime = file.getMimeType();
+  const size = file.getSize();
+  const rawName = file.getName();
+
+  const exp = getExportInfoForGoogleMime_(mime, rawName);
+  if (exp) {
+    const exportUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId)
+      + '/export?mimeType=' + encodeURIComponent(exp.exportMime);
+    const resp = UrlFetchApp.fetch(exportUrl, {
+      method: 'get',
+      headers: driveApiHeaders_(),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
+      return { mode: 'url', fileName: exp.exportName, downloadUrl: getDirectDownloadUrl_(fileId, mime), tooLarge: false };
+    }
+    return {
+      mode: 'base64',
+      fileName: exp.exportName,
+      mimeType: exp.exportMime,
+      base64: Utilities.base64Encode(resp.getContent())
+    };
+  }
+
+  if (mime.indexOf('application/vnd.google-apps.') === 0 || size > 30 * 1024 * 1024) {
+    return {
+      mode: 'url',
+      fileName: rawName,
+      downloadUrl: getDirectDownloadUrl_(fileId, mime),
+      tooLarge: size > 30 * 1024 * 1024,
+      size: size
+    };
+  }
+
+  const blob = file.getBlob();
+  return {
+    mode: 'base64',
+    fileName: rawName,
+    mimeType: blob.getContentType() || 'application/octet-stream',
+    base64: Utilities.base64Encode(blob.getBytes())
+  };
+}
+
+function ensureSubfolderPath(sessionToken, parentId, relativePath) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, parentId, true, true);
+
+  const segments = String(relativePath || '')
+    .split('/')
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s && s !== '.' && s !== '..'; });
+
+  let cur = DriveApp.getFolderById(parentId);
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const it = cur.getFoldersByName(seg);
+    let found = null;
+    while (it.hasNext()) {
+      const cand = it.next();
+      if (!cand.isTrashed()) {
+        found = cand;
+        break;
+      }
+    }
+    cur = found || cur.createFolder(seg);
+  }
+  return {
+    folderId: cur.getId(),
+    folderName: cur.getName()
+  };
+}
+function getFilesBatchForZip(sessionToken, fileItems) {
+  const session = requireSession_(sessionToken);
+  if (!Array.isArray(fileItems) || fileItems.length === 0) {
+    return { results: [] };
+  }
+
+  const headers = driveApiHeaders_();
+  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
+
+  // 1) 배치 내 파일 메타데이터(parents, mimeType, size, name)를 Drive REST API로 병렬 1회 조회
+  const metaReqs = fileItems.map(function (it) {
+    return {
+      url: baseUrl + encodeURIComponent(it.id) + '?fields=id,name,mimeType,size,parents&supportsAllDrives=true',
+      method: 'get',
+      headers: headers,
+      muteHttpExceptions: true
+    };
+  });
+  const metaResponses = driveApiFetchAllChunked_(metaReqs, 15);
+
+  // 2) 고유 parentId 기준으로 assertAccessAllowed_ 1회씩만 검증 (타 업체 폴더 접근 엄격 차단 + 속도 6배 향상)
+  const verifiedParents = {};
+  const downloadJobs = [];
+  const results = [];
+
+  for (let i = 0; i < fileItems.length; i++) {
+    const reqItem = fileItems[i];
+    const mResp = metaResponses[i];
+    if (mResp.getResponseCode() < 200 || mResp.getResponseCode() >= 300) {
+      results.push({ id: reqItem.id, mode: 'error', error: '파일 메타 조회 실패' });
+      continue;
+    }
+    const meta = JSON.parse(mResp.getContentText() || '{}');
+    const parents = meta.parents || [];
+    let allowed = false;
+    for (let p = 0; p < parents.length; p++) {
+      const pid = parents[p];
+      if (verifiedParents[pid] === true) {
+        allowed = true;
+        break;
+      }
+      try {
+        assertAccessAllowed_(session, pid, true, false);
+        verifiedParents[pid] = true;
+        allowed = true;
+        break;
+      } catch (e) {
+        // 다른 parent 확인
+      }
+    }
+    if (!allowed) {
+      // 최후 안전망: 파일 자체 기준 검증
+      assertAccessAllowed_(session, reqItem.id, false, false);
+    }
+
+    const mime = meta.mimeType || '';
+    const rawName = meta.name || reqItem.name || 'unnamed';
+    const size = Number(meta.size || 0);
+    const exp = getExportInfoForGoogleMime_(mime, rawName);
+
+    if (exp) {
+      downloadJobs.push({
+        id: reqItem.id,
+        fileName: exp.exportName,
+        mimeType: exp.exportMime,
+        url: baseUrl + encodeURIComponent(reqItem.id) + '/export?mimeType=' + encodeURIComponent(exp.exportMime),
+        fallbackUrl: getDirectDownloadUrl_(reqItem.id, mime)
+      });
+    } else if (mime.indexOf('application/vnd.google-apps.') === 0 || size > 28 * 1024 * 1024) {
+      results.push({
+        id: reqItem.id,
+        mode: 'url',
+        fileName: rawName,
+        downloadUrl: getDirectDownloadUrl_(reqItem.id, mime),
+        tooLarge: size > 28 * 1024 * 1024,
+        size: size
+      });
+    } else {
+      downloadJobs.push({
+        id: reqItem.id,
+        fileName: rawName,
+        mimeType: mime || 'application/octet-stream',
+        url: baseUrl + encodeURIComponent(reqItem.id) + '?alt=media&supportsAllDrives=true',
+        fallbackUrl: getDirectDownloadUrl_(reqItem.id, mime)
+      });
+    }
+  }
+
+  // 3) 실제 파일 바이너리를 Google 내부망 병렬 fetchAll로 한 번에 다운로드
+  if (downloadJobs.length > 0) {
+    const binReqs = downloadJobs.map(function (job) {
+      return {
+        url: job.url,
+        method: 'get',
+        headers: headers,
+        muteHttpExceptions: true
+      };
+    });
+    const binResponses = driveApiFetchAllChunked_(binReqs, 10);
+    for (let i = 0; i < downloadJobs.length; i++) {
+      const job = downloadJobs[i];
+      const bResp = binResponses[i];
+      if (bResp.getResponseCode() >= 200 && bResp.getResponseCode() < 300) {
+        results.push({
+          id: job.id,
+          mode: 'base64',
+          fileName: job.fileName,
+          mimeType: job.mimeType,
+          base64: Utilities.base64Encode(bResp.getContent())
+        });
+      } else {
+        results.push({
+          id: job.id,
+          mode: 'url',
+          fileName: job.fileName,
+          downloadUrl: job.fallbackUrl,
+          tooLarge: false
+        });
+      }
+    }
+  }
+
+  return { results: results };
+}
+/* ============================================================================
+ * 6. v6.0 PC 실행기(.exe) 자동 패치 API (13.1.Patch_AuDocPortal 연동)
+ * ============================================================================ */
+
+function compareSemver_(vA, vB) {
+  const a = String(vA || '0').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+  const b = String(vB || '0').replace(/^v/i, '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const na = a[i] || 0;
+    const nb = b[i] || 0;
+    if (na > nb) return 1;
+    if (na < nb) return -1;
+  }
+  return 0;
+}
+
+function extractVersionFromName_(name) {
+  const m = String(name || '').match(/v?(\d+\.\d+(?:\.\d+)?)/i);
+  return m ? m[1] : '0.0';
+}
+
+function checkPcAppUpdate(currentVersion) {
+  const patchFolderId = CONFIG.FOLDERS.PATCH_PORTAL;
+  if (!patchFolderId) {
+    throw new Error('패치 폴더(13.1.Patch_AuDocPortal) ID가 설정되지 않았습니다.');
+  }
+
+  const children = driveApiListChildrenFast_(patchFolderId, false);
+  let manifest = null;
+  const exeFiles = [];
+
+  for (let i = 0; i < children.length; i++) {
+    const f = children[i];
+    const name = String(f.name || '');
+    const lower = name.toLowerCase();
+    if (lower === 'patch_manifest.json' || lower === 'version.json') {
+      try {
+        const resp = UrlFetchApp.fetch(
+          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true',
+          { method: 'get', headers: driveApiHeaders_(), muteHttpExceptions: true }
+        );
+        if (resp.getResponseCode() >= 200 && resp.getResponseCode() < 300) {
+          manifest = JSON.parse(resp.getContentText('UTF-8') || '{}');
+        }
+      } catch (e) {}
+    } else if (/\.exe$/i.test(name)) {
+      exeFiles.push({
+        id: f.id,
+        name: name,
+        size: Number(f.size || 0),
+        updatedAt: f.modifiedTime || '',
+        version: extractVersionFromName_(name)
+      });
+    }
+  }
+
+  if (exeFiles.length === 0) {
+    return {
+      hasUpdate: false,
+      currentVersion: String(currentVersion || '0.0'),
+      latestVersion: manifest && manifest.version ? String(manifest.version) : String(currentVersion || '0.0'),
+      notes: '13.1.Patch_AuDocPortal 폴더에 등록된 .exe 패치 파일이 아직 없습니다.',
+      fileId: '',
+      fileName: '',
+      size: 0,
+      downloadUrl: ''
+    };
+  }
+
+  // manifest에 지정된 exeFileName이 있으면 최우선 선택, 없으면 버전·수정일 최신순 선택
+  let targetExe = null;
+  if (manifest && manifest.exeFileName) {
+    for (let i = 0; i < exeFiles.length; i++) {
+      if (exeFiles[i].name.toLowerCase() === String(manifest.exeFileName).toLowerCase()) {
+        targetExe = exeFiles[i];
+        break;
+      }
+    }
+  }
+  if (!targetExe) {
+    exeFiles.sort(function (a, b) {
+      const cmp = compareSemver_(b.version, a.version);
+      if (cmp !== 0) return cmp;
+      return String(b.updatedAt).localeCompare(String(a.updatedAt));
+    });
+    targetExe = exeFiles[0];
+  }
+
+  const latestVersion = (manifest && manifest.version) ? String(manifest.version) : targetExe.version;
+  const hasUpdate = compareSemver_(latestVersion, currentVersion || '0.0') > 0;
+
+  return {
+    hasUpdate: hasUpdate,
+    currentVersion: String(currentVersion || '0.0'),
+    latestVersion: latestVersion,
+    notes: (manifest && manifest.notes) ? String(manifest.notes) : (targetExe.name + ' 최신 버전 패치'),
+    forceUpdate: !!(manifest && manifest.forceUpdate),
+    fileId: targetExe.id,
+    fileName: targetExe.name,
+    size: targetExe.size,
+    updatedAt: targetExe.updatedAt,
+    downloadUrl: 'https://drive.google.com/uc?export=download&id=' + targetExe.id
+  };
+}
+
+function downloadPatchChunk(fileId, offset, length) {
+  if (!fileId) throw new Error('패치 파일 ID가 누락되었습니다.');
+  const patchFolderId = CONFIG.FOLDERS.PATCH_PORTAL;
+
+  // 보안 검증: 반드시 13.1.Patch_AuDocPortal 직하의 .exe 파일만 허용
+  const metaUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId)
+    + '?fields=id,name,size,parents&supportsAllDrives=true';
+  const metaResp = UrlFetchApp.fetch(metaUrl, {
+    method: 'get',
+    headers: driveApiHeaders_(),
+    muteHttpExceptions: true
+  });
+  if (metaResp.getResponseCode() < 200 || metaResp.getResponseCode() >= 300) {
+    throw new Error('패치 파일 정보를 읽을 수 없습니다.');
+  }
+  const meta = JSON.parse(metaResp.getContentText() || '{}');
+  const parents = meta.parents || [];
+  if (parents.indexOf(patchFolderId) === -1 || !/\.exe$/i.test(String(meta.name || ''))) {
+    throw new Error('허용되지 않은 패치 파일 접근입니다.');
+  }
+
+  const totalSize = Number(meta.size || 0);
+  const start = Math.max(0, Number(offset || 0));
+  const chunkLen = Math.min(5 * 1024 * 1024, Math.max(65536, Number(length || (4 * 1024 * 1024))));
+  if (start >= totalSize) {
+    return { fileId: fileId, offset: start, totalSize: totalSize, bytesRead: 0, eof: true, base64: '' };
+  }
+  const end = Math.min(totalSize - 1, start + chunkLen - 1);
+
+  const headers = driveApiHeaders_();
+  headers.Range = 'bytes=' + start + '-' + end;
+  const binResp = UrlFetchApp.fetch(
+    'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true',
+    { method: 'get', headers: headers, muteHttpExceptions: true }
+  );
+  const code = binResp.getResponseCode();
+  if (code !== 200 && code !== 206) {
+    throw new Error('패치 청크 다운로드 실패 (HTTP ' + code + ')');
+  }
+  const bytes = binResp.getContent();
+  return {
+    fileId: fileId,
+    fileName: meta.name,
+    offset: start,
+    totalSize: totalSize,
+    bytesRead: bytes.length,
+    eof: (start + bytes.length) >= totalSize,
+    base64: Utilities.base64Encode(bytes)
+  };
+}
+
+
+/* ============================================================================
+ * 8. v6.1.0: audoc_auth_meta.json 공유 로더 · 파일 필터 · 고객사 전용 결과서 포털
+ * ============================================================================ */
+
+function readAuthMetaPortal_() {
+  try {
+    const csvFile = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID);
+    const parents = csvFile.getParents();
+    if (!parents.hasNext()) return {};
+    const parent = parents.next();
+    const it = parent.getFilesByName('audoc_auth_meta.json');
+    if (!it.hasNext()) return {};
+    const parsed = JSON.parse(it.next().getBlob().getDataAsString('UTF-8'));
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function appendClientDownloadActivity_(linkObj, fileName, itemCount, detail) {
+  try {
+    const csvFile = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID);
+    const parents = csvFile.getParents();
+    if (!parents.hasNext()) return;
+    const parent = parents.next();
+    const it = parent.getFilesByName('audoc_auth_activity_db.json');
+    let db = { retentionDays: 90, activities: [] };
+    if (it.hasNext()) {
+      try {
+        const parsed = JSON.parse(it.next().getBlob().getDataAsString('UTF-8'));
+        if (parsed && Array.isArray(parsed.activities)) db = parsed;
+      } catch (e) {}
+    }
+    const nowStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+    db.activities.unshift({
+      id: 'act_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+      timestamp: nowStr,
+      username: '고객사링크(' + (linkObj.title || (linkObj.subCompanies || []).join(',')) + ')',
+      main_company: linkObj.mainCompany || '',
+      app: 'AuDocClientPortal',
+      action: 'file_download',
+      target: fileName || '',
+      count: Number(itemCount || 1),
+      detail: detail || '고객사 전용 결과서 홈페이지 다운로드',
+    });
+    if (db.activities.length > 2000) db.activities = db.activities.slice(0, 2000);
+    const text = JSON.stringify(db, null, 2);
+    const it2 = parent.getFilesByName('audoc_auth_activity_db.json');
+    if (it2.hasNext()) it2.next().setContent(text);
+    else parent.createFile('audoc_auth_activity_db.json', text, MimeType.PLAIN_TEXT);
+  } catch (e) {}
+}
+
+function matchesFileFilter_(fileName, fileFilter) {
+  if (!fileFilter || typeof fileFilter !== 'object') return true;
+  const name = String(fileName || '').trim();
+  const lower = name.toLowerCase();
+  const exts = Array.isArray(fileFilter.allowedExts) ? fileFilter.allowedExts.filter(Boolean) : [];
+  if (exts.length > 0) {
+    const dotIdx = lower.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? lower.slice(dotIdx + 1) : '';
+    if (exts.indexOf(ext) === -1) return false;
+  }
+  const kws = Array.isArray(fileFilter.nameKeywords) ? fileFilter.nameKeywords.filter(Boolean) : [];
+  if (kws.length > 0) {
+    const matched = kws.some(function (kw) {
+      return lower.indexOf(String(kw).trim().toLowerCase()) !== -1;
+    });
+    if (!matched) return false;
+  }
+  return true;
+}
+
+function validateClientLinkAccess_(token, pin, requirePinMatch) {
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) throw new Error('유효하지 않은 고객사 링크입니다.');
+  const authMeta = readAuthMetaPortal_();
+  const links = (authMeta && authMeta.clientLinks && typeof authMeta.clientLinks === 'object') ? authMeta.clientLinks : {};
+  const link = links[cleanToken];
+  if (!link) throw new Error('존재하지 않거나 삭제된 결과서 링크입니다.');
+  if (link.active === false) throw new Error('현재 중지된 링크입니다. 담당자에게 문의해 주세요.');
+  if (link.expiresAt) {
+    const todayKst = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+    if (todayKst > String(link.expiresAt).trim()) {
+      throw new Error('열람 기한(' + link.expiresAt + ')이 만료된 링크입니다. 담당자에게 새 링크를 요청해 주세요.');
+    }
+  }
+  const requiredPin = String(link.pin || '').trim();
+  const inputPin = String(pin || '').trim();
+  const pinMatched = (!requiredPin) || (inputPin === requiredPin);
+  if (requirePinMatch && !pinMatched) {
+    throw new Error('비밀번호(PIN)가 일치하지 않습니다.');
+  }
+  return { link: link, requiresPin: Boolean(requiredPin), pinMatched: pinMatched };
+}
+
+function resolveClientLinkFolders_(link) {
+  const buyersRoot = DriveApp.getFolderById(CONFIG.FOLDERS.AUDOC_BUYERS);
+  const mainBuyerFolder = findCompanySubfolder_(buyersRoot, link.mainCompany);
+  const photoRoot = link.allowPhoto ? DriveApp.getFolderById(CONFIG.FOLDERS.PHOTO_SHARE) : null;
+  const mainPhotoFolder = (photoRoot && link.mainCompany) ? findCompanySubfolder_(photoRoot, link.mainCompany) : null;
+
+  const targets = [];
+  const subNames = Array.isArray(link.subCompanies) ? link.subCompanies : [];
+  subNames.forEach(function (subName) {
+    if (mainBuyerFolder) {
+      const sf = findCompanySubfolder_(mainBuyerFolder, subName);
+      if (sf) targets.push({ subCompany: subName, source: '문서', folder: sf, folderId: sf.getId() });
+    }
+    if (mainPhotoFolder) {
+      const pf = findCompanySubfolder_(mainPhotoFolder, subName);
+      if (pf) targets.push({ subCompany: subName, source: '사진', folder: pf, folderId: pf.getId() });
+    }
+  });
+  return { mainBuyerFolder: mainBuyerFolder, targets: targets };
+}
+
+function findAutoLogoDataUrl_(targets, mainBuyerFolder) {
+  const searchFolders = [];
+  targets.forEach(function (t) { if (t.source === '문서' && t.folder) searchFolders.push(t.folder); });
+  if (mainBuyerFolder) searchFolders.push(mainBuyerFolder);
+
+  for (let i = 0; i < searchFolders.length; i++) {
+    try {
+      const files = searchFolders[i].getFiles();
+      while (files.hasNext()) {
+        const f = files.next();
+        const nm = String(f.getName() || '').toLowerCase();
+        const isImg = /\.(png|jpe?g|webp|svg)$/i.test(nm);
+        if (isImg && (nm.indexOf('logo') !== -1 || nm.indexOf('로고') !== -1)) {
+          if (f.getSize() <= 2 * 1024 * 1024) {
+            const blob = f.getBlob();
+            const mime = blob.getContentType() || 'image/png';
+            return 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
+          }
+        }
+      }
+    } catch (e) {}
+  }
+  return '';
+}
+
+function walkClientPortalFiles_(folder, subCompany, source, relPath, depth, fileFilter, outList) {
+  if (depth > 4 || outList.length >= 400) return;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    const nm = f.getName();
+    if (!matchesFileFilter_(nm, fileFilter)) continue;
+    const lower = nm.toLowerCase();
+    const dot = lower.lastIndexOf('.');
+    const ext = dot >= 0 ? lower.slice(dot + 1) : '';
+    outList.push({
+      id: f.getId(),
+      name: nm,
+      size: f.getSize(),
+      mimeType: f.getMimeType(),
+      modifiedTime: Utilities.formatDate(f.getLastUpdated(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm'),
+      ext: ext,
+      subCompany: subCompany,
+      source: source,
+      relPath: relPath || '',
+    });
+    if (outList.length >= 400) return;
+  }
+  const subs = folder.getFolders();
+  while (subs.hasNext()) {
+    const sf = subs.next();
+    const nextRel = relPath ? (relPath + ' / ' + sf.getName()) : sf.getName();
+    walkClientPortalFiles_(sf, subCompany, source, nextRel, depth + 1, fileFilter, outList);
+  }
+}
+
+function isFileInsideTargets_(fileId, targets) {
+  const allowedIds = {};
+  targets.forEach(function (t) { allowedIds[t.folderId] = true; });
+  const file = DriveApp.getFileById(fileId);
+  const queue = [];
+  const visited = {};
+  const ps = file.getParents();
+  while (ps.hasNext()) queue.push(ps.next());
+  let depth = 0;
+  while (queue.length > 0 && depth < 30) {
+    const p = queue.shift();
+    const pid = p.getId();
+    if (visited[pid]) continue;
+    visited[pid] = true;
+    depth++;
+    if (allowedIds[pid]) return file;
+    const gp = p.getParents();
+    while (gp.hasNext()) queue.push(gp.next());
+  }
+  return null;
+}
+
+function getClientPortalInfo(token, pin) {
+  const check = validateClientLinkAccess_(token, pin, false);
+  const link = check.link;
+  const resolved = resolveClientLinkFolders_(link);
+
+  let logoDataUrl = '';
+  if (link.logoMode === 'data' || link.logoMode === 'url') {
+    logoDataUrl = link.logoValue || '';
+  } else {
+    logoDataUrl = findAutoLogoDataUrl_(resolved.targets, resolved.mainBuyerFolder);
+  }
+
+  const branding = {
+    title: link.title || ((link.subCompanies || [])[0] ? (link.subCompanies[0] + ' 결과서 다운로드') : '결과서 다운로드 센터'),
+    subtitle: link.subtitle || '정보통신설비 유지보수·성능점검 결과서 다운로드 센터',
+    mainCompany: link.mainCompany || '',
+    subCompanies: link.subCompanies || [],
+    contactInfo: link.contactInfo || '',
+    logoDataUrl: logoDataUrl,
+    expiresAt: link.expiresAt || '',
+    allowedExts: link.allowedExts || [],
+    nameKeywords: link.nameKeywords || [],
+    allowPhoto: Boolean(link.allowPhoto),
+  };
+
+  if (check.requiresPin && !check.pinMatched) {
+    return {
+      requiresPin: true,
+      verified: false,
+      pinError: Boolean(String(pin || '').trim()),
+      branding: branding,
+      files: [],
+    };
+  }
+
+  const fileFilter = { allowedExts: link.allowedExts || [], nameKeywords: link.nameKeywords || [] };
+  const files = [];
+  resolved.targets.forEach(function (t) {
+    walkClientPortalFiles_(t.folder, t.subCompany, t.source, '', 0, fileFilter, files);
+  });
+  files.sort(function (a, b) {
+    return String(b.modifiedTime || '').localeCompare(String(a.modifiedTime || '')) || naturalCompare_(a.name, b.name);
+  });
+
+  return {
+    requiresPin: check.requiresPin,
+    verified: true,
+    pinError: false,
+    branding: branding,
+    files: files,
+  };
+}
+
+function downloadClientPortalFile(token, pin, fileId) {
+  const check = validateClientLinkAccess_(token, pin, true);
+  const link = check.link;
+  const resolved = resolveClientLinkFolders_(link);
+  const file = isFileInsideTargets_(fileId, resolved.targets);
+  if (!file) throw new Error('접근 권한이 없는 파일입니다.');
+
+  const fileFilter = { allowedExts: link.allowedExts || [], nameKeywords: link.nameKeywords || [] };
+  if (!matchesFileFilter_(file.getName(), fileFilter)) {
+    throw new Error('이 링크에서 허용되지 않은 파일 형식입니다.');
+  }
+
+  const blob = file.getBlob();
+  const base64 = Utilities.base64Encode(blob.getBytes());
+  appendClientDownloadActivity_(link, file.getName(), 1, '고객사 전용 홈페이지 개별 다운로드');
+  return {
+    id: file.getId(),
+    name: file.getName(),
+    mimeType: blob.getContentType() || file.getMimeType() || 'application/octet-stream',
+    size: file.getSize(),
+    base64: base64,
+  };
+}
+
+function getClientPortalFilesBatchForZip(token, pin, fileIds) {
+  const check = validateClientLinkAccess_(token, pin, true);
+  const link = check.link;
+  const resolved = resolveClientLinkFolders_(link);
+  const fileFilter = { allowedExts: link.allowedExts || [], nameKeywords: link.nameKeywords || [] };
+  const ids = Array.isArray(fileIds) ? fileIds.slice(0, 20) : [];
+  const results = [];
+  ids.forEach(function (fid) {
+    try {
+      const file = isFileInsideTargets_(fid, resolved.targets);
+      if (!file) return;
+      if (!matchesFileFilter_(file.getName(), fileFilter)) return;
+      const blob = file.getBlob();
+      results.push({
+        id: file.getId(),
+        name: file.getName(),
+        mimeType: blob.getContentType() || file.getMimeType() || 'application/octet-stream',
+        size: file.getSize(),
+        base64: Utilities.base64Encode(blob.getBytes()),
+      });
+    } catch (e) {}
+  });
+  if (results.length > 0) {
+    appendClientDownloadActivity_(link, results.map(function (r) { return r.name; }).slice(0, 3).join(', '), results.length, '고객사 전용 홈페이지 일괄 ZIP 다운로드');
+  }
+  return { files: results };
+}

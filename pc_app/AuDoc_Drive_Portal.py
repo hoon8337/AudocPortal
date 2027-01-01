@@ -21,8 +21,8 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.2"
-PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
+PC_APP_VERSION = "6.1.0"
+PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://mellifluous-melba-091db0.netlify.app")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
     "https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec",
@@ -313,145 +313,22 @@ def apply_exe_self_patch(new_exe_path: str) -> None:
     os._exit(0)
 
 
-
-# ==============================================================================
-# 4.5. Windows 마우스 드롭 대상(바탕화면 / 열린 탐색기 폴더) 자동 감지
-# ==============================================================================
-def _get_windows_desktop_dir() -> str:
-    if os.name == "nt":
-        try:
-            buf = ctypes.create_unicode_buffer(260)
-            # CSIDL_DESKTOPDIRECTORY = 0x0010
-            if ctypes.windll.shell32.SHGetFolderPathW(None, 0x0010, None, 0, buf) == 0 and buf.value:
-                if os.path.isdir(buf.value):
-                    return buf.value
-        except Exception:
-            pass
-    fallback = os.path.join(os.path.expanduser("~"), "Desktop")
-    return fallback if os.path.isdir(fallback) else ""
-
-
-def _resolve_explorer_folder_by_hwnd(root_hwnd: int, window_title: str = "") -> str:
-    """Shell.Application COM으로 특정 탐색기 창(Windows 11 탭 포함)의 현재 폴더 경로 조회."""
-    if os.name != "nt" or not root_hwnd:
-        return ""
-    ps_script = (
-        "$OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
-        "$shell = New-Object -ComObject Shell.Application; "
-        f"$target = {int(root_hwnd)}; "
-        "$wins = @($shell.Windows() | Where-Object { $_.HWND -eq $target }); "
-        "$res = @(); "
-        "foreach ($w in $wins) { "
-        "  try { "
-        "    $p = $w.Document.Folder.Self.Path; "
-        "    $t = $w.Document.Folder.Title; "
-        "    if ($p) { $res += [PSCustomObject]@{ path = $p; title = $t } } "
-        "  } catch {} "
-        "} "
-        "$res | ConvertTo-Json -Compress"
-    )
-    try:
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-        out = subprocess.check_output(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
-            stderr=subprocess.DEVNULL,
-            timeout=5,
-            creationflags=creationflags,
-        ).decode("utf-8", errors="ignore").strip()
-        if not out:
-            return ""
-        data = json.loads(out)
-        items = data if isinstance(data, list) else [data]
-        valid = [it for it in items if isinstance(it, dict) and it.get("path") and os.path.isdir(it["path"])]
-        if not valid:
-            return ""
-        if len(valid) > 1 and window_title:
-            wt = window_title.strip().lower()
-            for it in valid:
-                t = str(it.get("title") or "").strip().lower()
-                b = os.path.basename(it["path"].rstrip("\\/")).lower()
-                if (t and (wt.startswith(t) or t in wt)) or (b and (wt.startswith(b) or b in wt)):
-                    return it["path"]
-        return valid[0]["path"]
-    except Exception:
-        return ""
-
-
-def detect_cursor_drop_target() -> dict:
-    """
-    현재 OS 마우스 커서 위치의 창을 분석해 드롭 대상을 판별:
-    - insideSelf=True: 오독포탈 앱 창 내부에서 드래그 취소됨
-    - targetDir=<경로>: 바탕화면 또는 열린 Windows 탐색기 폴더로 직접 드롭
-    - targetDir='': 그 외 영역 (클립보드 복사 + 탐색기 열기 폴백)
-    """
-    if os.name != "nt":
-        return {"insideSelf": False, "targetDir": "", "targetKind": "other"}
-    try:
-        user32 = ctypes.windll.user32
-
-        class POINT(ctypes.Structure):
-            _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
-
-        pt = POINT()
-        if not user32.GetCursorPos(ctypes.byref(pt)):
-            return {"insideSelf": False, "targetDir": "", "targetKind": "other"}
-
-        user32.WindowFromPoint.argtypes = [POINT]
-        user32.WindowFromPoint.restype = wintypes.HWND
-        user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
-        user32.GetAncestor.restype = wintypes.HWND
-
-        hwnd = user32.WindowFromPoint(pt)
-        if not hwnd:
-            return {"insideSelf": False, "targetDir": "", "targetKind": "other"}
-
-        # GA_ROOT = 2
-        root_hwnd = user32.GetAncestor(hwnd, 2) or hwnd
-
-        pid = wintypes.DWORD(0)
-        user32.GetWindowThreadProcessId(root_hwnd, ctypes.byref(pid))
-        if pid.value == os.getpid():
-            return {"insideSelf": True, "targetDir": "", "targetKind": "self"}
-
-        cls_buf = ctypes.create_unicode_buffer(256)
-        user32.GetClassNameW(root_hwnd, cls_buf, 256)
-        cls_name = cls_buf.value
-
-        title_buf = ctypes.create_unicode_buffer(512)
-        user32.GetWindowTextW(root_hwnd, title_buf, 512)
-        win_title = title_buf.value
-
-        if cls_name in ("Progman", "WorkerW"):
-            desktop_dir = _get_windows_desktop_dir()
-            if desktop_dir:
-                return {"insideSelf": False, "targetDir": desktop_dir, "targetKind": "desktop"}
-
-        if cls_name in ("CabinetWClass", "ExploreWClass"):
-            exp_dir = _resolve_explorer_folder_by_hwnd(root_hwnd, win_title)
-            if exp_dir:
-                return {"insideSelf": False, "targetDir": exp_dir, "targetKind": "explorer"}
-
-        return {"insideSelf": False, "targetDir": "", "targetKind": "other"}
-    except Exception:
-        return {"insideSelf": False, "targetDir": "", "targetKind": "other"}
-
-
 # ==============================================================================
 # 5. pywebview JS ↔ Python 네이티브 브리지 API
 # ==============================================================================
 class PortalNativeApi:
     def __init__(self):
-        self._window = None
+        self.window = None
 
     def _emit_progress(self, pct: int, status: str, detail: str = ""):
-        if not self._window:
+        if not self.window:
             return
         try:
             js = (
                 "if(window.onNativeTransferProgress)"
                 f"window.onNativeTransferProgress({int(pct)}, {json.dumps(status, ensure_ascii=False)}, {json.dumps(detail, ensure_ascii=False)});"
             )
-            self._window.evaluate_js(js)
+            self.window.evaluate_js(js)
         except Exception:
             pass
 
@@ -485,12 +362,11 @@ class PortalNativeApi:
 
     def save_items_to_pc_folder(self, session_token: str, items: list) -> dict:
         """Windows 네이티브 폴더 선택창 → 초고속 멀티스레드로 원본 폴더 그대로 직접 저장."""
-        if not self._window:
+        if not self.window:
             return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
         import webview  # type: ignore
 
-        folder_dlg = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
-        selected = self._window.create_file_dialog(folder_dlg)
+        selected = self.window.create_file_dialog(webview.FOLDER_DIALOG)
         if not selected:
             return {"ok": False, "cancelled": True}
         dest_dir = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
@@ -541,46 +417,6 @@ class PortalNativeApi:
             return {"ok": False, "error": str(err)}
 
 
-    def drop_items_to_cursor_target(self, session_token: str, items: list) -> dict:
-        """
-        창 밖으로 드래그해 놓은 순간의 마우스 커서 위치를 감지해:
-        - 바탕화면 또는 열린 Windows 탐색기 창 위면 해당 폴더에 즉시 직접 복사
-        - 그 외 영역이면 클립보드(CF_HDROP) 복사 + 탐색기 열기
-        - 앱 창 내부면 insideSelf=True 반환 (아무 동작 안 함)
-        """
-        target = detect_cursor_drop_target()
-        if target.get("insideSelf"):
-            return {"ok": False, "insideSelf": True}
-
-        target_dir = target.get("targetDir") or ""
-        if target_dir and os.path.isdir(target_dir):
-            try:
-                res = download_items_to_local_dir(
-                    session_token,
-                    items,
-                    target_dir,
-                    progress_cb=self._emit_progress,
-                )
-                top_paths = res.get("topPaths") or []
-                if top_paths:
-                    copy_paths_to_windows_clipboard(top_paths)
-                label = "바탕화면" if target.get("targetKind") == "desktop" else (os.path.basename(target_dir.rstrip("\\/")) or target_dir)
-                return {
-                    "ok": True,
-                    "mode": "direct_drop",
-                    "targetDir": target_dir,
-                    "targetName": label,
-                    **res,
-                }
-            except Exception as err:
-                return {"ok": False, "error": str(err)}
-
-        res = self.copy_items_for_explorer_paste(session_token, items, True)
-        if res.get("ok"):
-            res["mode"] = "clipboard"
-        return res
-
-
 def find_browser_executable():
     candidates = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -617,7 +453,7 @@ def launch():
             height=850,
             min_size=(520, 640),
         )
-        api._window = window
+        api.window = window
         webview.start(debug=False)
         return
     except Exception as err:
