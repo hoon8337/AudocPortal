@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.4.0</title>
+  <title>오독포탈 · AuDoc Portal v6.5.0</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -940,7 +940,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.4.0</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.5.0</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -982,7 +982,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.4.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.4.0</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.5.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.5.0</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1492,7 +1492,12 @@
     function openModal(id) { document.getElementById(id).classList.add('open'); }
     function closeModal(id) {
       document.getElementById(id).classList.remove('open');
-      if (id === 'previewModal') document.getElementById('previewFrame').src = 'about:blank';
+      if (id === 'previewModal') {
+        const pf = document.getElementById('previewFrame');
+        pf.removeAttribute('srcdoc');
+        pf.src = 'about:blank';
+        if (CURRENT_PREVIEW_BLOB_URL) { try { URL.revokeObjectURL(CURRENT_PREVIEW_BLOB_URL); } catch (_) {} CURRENT_PREVIEW_BLOB_URL = null; }
+      }
     }
 
     /* ================= AUTH FLOW ================= */
@@ -2291,22 +2296,135 @@
       }
     }
 
-    function openPreview(item) {
-      document.getElementById('previewTitle').textContent = item.name;
-      document.getElementById('previewFrame').src = item.previewUrl || item.webUrl;
-      document.getElementById('btnPreviewDownload').onclick = function () { triggerDirectDownload(item); };
-      openModal('previewModal');
+    let CURRENT_PREVIEW_BLOB_URL = null;
+
+    function base64ToUint8Array_(b64) {
+      const bin = atob(b64 || '');
+      const len = bin.length;
+      const arr = new Uint8Array(len);
+      for (let i = 0; i < len; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
     }
 
-    function triggerDirectDownload(item) {
+    async function fetchFileBlobViaGasProxy(item, onProgress) {
+      const res = await callGasApi('getDownloadData', {
+        sessionToken: STATE.sessionToken,
+        fileId: item.id,
+      });
+      if (!res) throw new Error('서버 응답이 없습니다.');
+      if (res.mode === 'base64') {
+        const bytes = base64ToUint8Array_(res.base64);
+        return {
+          blob: new Blob([bytes], { type: res.mimeType || item.mimeType || 'application/octet-stream' }),
+          fileName: res.fileName || item.name,
+        };
+      }
+      if (res.mode === 'chunked') {
+        const total = Number(res.size || item.size || 0);
+        const chunkSize = Number(res.chunkSize || (8 * 1024 * 1024));
+        const parts = [];
+        let offset = 0;
+        while (offset < total) {
+          const ch = await callGasApi('getDownloadChunk', {
+            sessionToken: STATE.sessionToken,
+            fileId: item.id,
+            offset: offset,
+            length: chunkSize,
+          });
+          if (!ch || !ch.ok) throw new Error('분할 다운로드에 실패했습니다.');
+          const bytes = base64ToUint8Array_(ch.base64);
+          if (bytes.length > 0) parts.push(bytes);
+          offset += bytes.length;
+          if (typeof onProgress === 'function' && total > 0) {
+            onProgress(Math.min(100, Math.round((offset / total) * 100)));
+          }
+          if (ch.done || bytes.length === 0) break;
+        }
+        return {
+          blob: new Blob(parts, { type: res.mimeType || item.mimeType || 'application/octet-stream' }),
+          fileName: res.fileName || item.name,
+        };
+      }
+      if (res.mode === 'url' && res.downloadUrl) {
+        return { directUrl: res.downloadUrl, fileName: res.fileName || item.name };
+      }
+      throw new Error('지원되지 않는 다운로드 응답입니다.');
+    }
+
+    async function openPreview(item) {
+      document.getElementById('previewTitle').textContent = item.name;
+      const frame = document.getElementById('previewFrame');
+      if (CURRENT_PREVIEW_BLOB_URL) {
+        try { URL.revokeObjectURL(CURRENT_PREVIEW_BLOB_URL); } catch (_) {}
+        CURRENT_PREVIEW_BLOB_URL = null;
+      }
+      document.getElementById('btnPreviewDownload').onclick = function () { triggerDirectDownload(item); };
+      openModal('previewModal');
+
+      if (item.previewUrl) {
+        frame.src = item.previewUrl;
+        return;
+      }
+      frame.srcdoc = '<div style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#475569;">보안 서버에서 미리보기를 불러오는 중...</div>';
+      try {
+        const result = await fetchFileBlobViaGasProxy(item);
+        if (result.blob) {
+          const mime = (result.blob.type || item.mimeType || '').toLowerCase();
+          CURRENT_PREVIEW_BLOB_URL = URL.createObjectURL(result.blob);
+          if (mime.indexOf('image/') === 0) {
+            frame.removeAttribute('srcdoc');
+            frame.srcdoc = '<!doctype html><html><body style="margin:0;background:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="' + CURRENT_PREVIEW_BLOB_URL + '" style="max-width:100%;max-height:100vh;object-fit:contain;" /></body></html>';
+          } else if (mime === 'application/pdf' || mime.indexOf('text/') === 0 || mime.indexOf('video/') === 0 || mime.indexOf('audio/') === 0) {
+            frame.removeAttribute('srcdoc');
+            frame.src = CURRENT_PREVIEW_BLOB_URL;
+          } else {
+            frame.srcdoc = '<div style="font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;color:#334155;gap:12px;"><div style="font-size:15px;font-weight:700;">이 파일 형식은 브라우저 직접 미리보기를 지원하지 않습니다.</div><div style="font-size:13px;color:#64748b;">상단의 [다운로드] 버튼을 눌러 저장 후 확인해 주세요.</div></div>';
+          }
+        }
+      } catch (err) {
+        frame.srcdoc = '<div style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;color:#dc2626;">미리보기 로드 실패: ' + escapeHtml(err.message || String(err)) + '</div>';
+      }
+    }
+
+    async function triggerDirectDownload(item) {
       if (!item || item.isFolder) return;
-      const a = document.createElement('a');
-      a.href = item.downloadUrl || item.webUrl;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      if (item.downloadUrl) {
+        const a = document.createElement('a');
+        a.href = item.downloadUrl;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        return;
+      }
+      showToast('📥 "' + item.name + '" 보안 다운로드 준비 중...');
+      try {
+        const result = await fetchFileBlobViaGasProxy(item, function (pct) {
+          showToast('📥 "' + item.name + '" 다운로드 중... (' + pct + '%)');
+        });
+        if (result.directUrl) {
+          const a = document.createElement('a');
+          a.href = result.directUrl;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          return;
+        }
+        const blobUrl = URL.createObjectURL(result.blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = result.fileName || item.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 10000);
+        showToast('✅ "' + (result.fileName || item.name) + '" 다운로드 완료');
+      } catch (err) {
+        showToast('❌ 다운로드 실패: ' + (err.message || String(err)));
+      }
     }
 
     function downloadSingleFile(idx) {
@@ -4391,7 +4509,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.4.0';
+      const APP_VERSION = '6.5.0';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 

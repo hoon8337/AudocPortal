@@ -21,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.4.0"
+PC_APP_VERSION = "6.5.0"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -166,6 +166,26 @@ def download_items_to_local_dir(session_token: str, items: list, dest_dir: str, 
                 if r.get("mode") == "base64" and r.get("base64") is not None:
                     with open(target_path, "wb") as fp:
                         fp.write(base64.b64decode(r["base64"]))
+                    with lock:
+                        state["ok"] += 1
+                elif r.get("mode") == "chunked" and r.get("fileId"):
+                    total_sz = int(r.get("size") or 0)
+                    ch_sz = int(r.get("chunkSize") or (8 * 1024 * 1024))
+                    offset = 0
+                    with open(target_path, "wb") as fp_out:
+                        while offset < total_sz:
+                            ch = call_gas_api("getDownloadChunk", {
+                                "sessionToken": session_token,
+                                "fileId": r["fileId"],
+                                "offset": offset,
+                                "length": ch_sz,
+                            }, timeout=120)
+                            b = base64.b64decode(ch.get("base64") or "")
+                            if b:
+                                fp_out.write(b)
+                                offset += len(b)
+                            if ch.get("done") or not b:
+                                break
                     with lock:
                         state["ok"] += 1
                 elif r.get("mode") == "url" and r.get("downloadUrl"):

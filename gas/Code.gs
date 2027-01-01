@@ -133,6 +133,18 @@ function doPost(e) {
       case 'getDownloadData':
         result = getDownloadData(body.sessionToken, body.fileId);
         break;
+      case 'getDownloadChunk':
+        result = getDownloadChunk(body.sessionToken, body.fileId, body.offset, body.length);
+        break;
+      case 'camproDriveProxy':
+        result = camproDriveProxy(body.sessionToken, body.method, body.path, body.query, body.bodyJson, !!body.isBinary);
+        break;
+      case 'camproUploadInit':
+        result = camproUploadInit(body.sessionToken, body.folderId, body.fileName, body.mimeType, body.totalSize);
+        break;
+      case 'camproUploadChunk':
+        result = camproUploadChunk(body.sessionToken, body.uploadId, body.offset, body.totalSize, body.base64Chunk);
+        break;
       case 'listItemsForDownload':
         result = listItemsForDownload(body.sessionToken, body.items);
         break;
@@ -804,7 +816,7 @@ function countPhotosParallelFast_(folderItems, maxDepth) {
   return counts;
 }
 
-function serializeDriveApiFile_(f) {
+function serializeDriveApiFile_(f, allowDirectUrls) {
   const id = f.id;
   const name = f.name || '';
   const mime = f.mimeType || 'application/octet-stream';
@@ -812,6 +824,7 @@ function serializeDriveApiFile_(f) {
   const isImage = mime.indexOf('image/') === 0;
   const isGoogleDoc = mime.indexOf('application/vnd.google-apps.') === 0;
   const isTextEditable = !isGoogleDoc && CONFIG.EDITABLE_EXTENSIONS.indexOf(ext) !== -1;
+  const expose = !!allowDirectUrls;
 
   return {
     id: id,
@@ -821,10 +834,10 @@ function serializeDriveApiFile_(f) {
     ext: ext,
     size: Number(f.size || 0),
     updatedAt: f.modifiedTime || '',
-    webUrl: f.webViewLink || ('https://drive.google.com/file/d/' + id + '/view'),
-    downloadUrl: getDirectDownloadUrl_(id, mime),
-    thumbnailUrl: isImage ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
-    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+    webUrl: expose ? (f.webViewLink || ('https://drive.google.com/file/d/' + id + '/view')) : '',
+    downloadUrl: expose ? getDirectDownloadUrl_(id, mime) : '',
+    thumbnailUrl: (expose && isImage) ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
+    previewUrl: expose ? ('https://drive.google.com/file/d/' + id + '/preview') : '',
     isImage: isImage,
     isGoogleDoc: isGoogleDoc,
     isTextEditable: isTextEditable,
@@ -1064,10 +1077,10 @@ function listFolder(sessionToken, rootKey, folderId) {
           name: it.name || '',
           isFolder: true,
           updatedAt: it.modifiedTime || '',
-          webUrl: it.webViewLink || ('https://drive.google.com/drive/folders/' + it.id),
+          webUrl: session.isAdmin ? (it.webViewLink || ('https://drive.google.com/drive/folders/' + it.id)) : '',
         });
       } else {
-        files.push(serializeDriveApiFile_(it));
+        files.push(serializeDriveApiFile_(it, !!session.isAdmin));
       }
     }
 
@@ -1100,7 +1113,7 @@ function listFolder(sessionToken, rootKey, folderId) {
         name: sfName,
         isFolder: true,
         updatedAt: sf.getLastUpdated().toISOString(),
-        webUrl: sf.getUrl(),
+        webUrl: session.isAdmin ? sf.getUrl() : '',
       };
       if (photoCountDepth >= 0 && !isExcludedPhotoCountFolder_(sfName)) {
         itemObj.photoCount = countPhotosInFolder_(sf, photoCountDepth);
@@ -1111,7 +1124,7 @@ function listFolder(sessionToken, rootKey, folderId) {
     while (subFiles.hasNext()) {
       const f = subFiles.next();
       if (f.isTrashed()) continue;
-      files.push(serializeFile_(f));
+      files.push(serializeFile_(f, !!session.isAdmin));
     }
   }
 
@@ -1195,7 +1208,7 @@ function searchInRoot(sessionToken, rootKey, keyword) {
           name: sf.getName(),
           isFolder: true,
           updatedAt: sf.getLastUpdated().toISOString(),
-          webUrl: sf.getUrl(),
+          webUrl: session.isAdmin ? sf.getUrl() : '',
           parentName: folder.getName(),
         });
       }
@@ -1208,7 +1221,7 @@ function searchInRoot(sessionToken, rootKey, keyword) {
       const f = fs.next();
       if (f.isTrashed()) continue;
       if (f.getName().toLowerCase().indexOf(q) !== -1) {
-        const item = serializeFile_(f);
+        const item = serializeFile_(f, !!session.isAdmin);
         item.parentName = folder.getName();
         matchedFiles.push(item);
       }
@@ -1252,7 +1265,7 @@ function buildBreadcrumbs_(folder, rootId, rootLabel) {
   return crumbs;
 }
 
-function serializeFile_(file) {
+function serializeFile_(file, allowDirectUrls) {
   const id = file.getId();
   const name = file.getName();
   const mime = file.getMimeType();
@@ -1260,6 +1273,7 @@ function serializeFile_(file) {
   const isImage = mime.indexOf('image/') === 0;
   const isGoogleDoc = mime.indexOf('application/vnd.google-apps.') === 0;
   const isTextEditable = !isGoogleDoc && CONFIG.EDITABLE_EXTENSIONS.indexOf(ext) !== -1;
+  const expose = !!allowDirectUrls;
 
   return {
     id: id,
@@ -1269,10 +1283,10 @@ function serializeFile_(file) {
     ext: ext,
     size: file.getSize(),
     updatedAt: file.getLastUpdated().toISOString(),
-    webUrl: file.getUrl(),
-    downloadUrl: getDirectDownloadUrl_(id, mime),
-    thumbnailUrl: isImage ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
-    previewUrl: 'https://drive.google.com/file/d/' + id + '/preview',
+    webUrl: expose ? file.getUrl() : '',
+    downloadUrl: expose ? getDirectDownloadUrl_(id, mime) : '',
+    thumbnailUrl: (expose && isImage) ? ('https://drive.google.com/thumbnail?id=' + id + '&sz=w400') : '',
+    previewUrl: expose ? ('https://drive.google.com/file/d/' + id + '/preview') : '',
     isImage: isImage,
     isGoogleDoc: isGoogleDoc,
     isTextEditable: isTextEditable,
@@ -1301,8 +1315,42 @@ function getDownloadData(sessionToken, fileId) {
   const size = file.getSize();
 
   reportPortalActivity_(session, 'file_download', file.getName(), 1, '포털 파일 다운로드 (' + Math.round(size / 1024) + 'KB)');
-  if (mime.indexOf('application/vnd.google-apps.') === 0 || size > 15 * 1024 * 1024) {
-    return { mode: 'url', fileName: file.getName(), downloadUrl: getDirectDownloadUrl_(fileId, mime) };
+  if (mime.indexOf('application/vnd.google-apps.') === 0) {
+    const expMap = {
+      'application/vnd.google-apps.document': { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' },
+      'application/vnd.google-apps.spreadsheet': { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ext: '.xlsx' },
+      'application/vnd.google-apps.presentation': { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ext: '.pptx' },
+    };
+    const spec = expMap[mime] || { mime: 'application/pdf', ext: '.pdf' };
+    const expRes = UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '/export?mimeType=' + encodeURIComponent(spec.mime),
+      { method: 'get', headers: driveApiHeaders_(), muteHttpExceptions: true }
+    );
+    if (expRes.getResponseCode() >= 200 && expRes.getResponseCode() < 300) {
+      const bytes = expRes.getContent();
+      const baseName = file.getName();
+      const outName = baseName.toLowerCase().endsWith(spec.ext) ? baseName : (baseName + spec.ext);
+      return {
+        mode: 'base64',
+        fileName: outName,
+        mimeType: spec.mime,
+        base64: Utilities.base64Encode(bytes),
+      };
+    }
+    if (session.isAdmin) {
+      return { mode: 'url', fileName: file.getName(), downloadUrl: getDirectDownloadUrl_(fileId, mime) };
+    }
+    throw new Error('Google 문서 변환 다운로드에 실패했습니다.');
+  }
+  if (size > 15 * 1024 * 1024) {
+    return {
+      mode: 'chunked',
+      fileId: fileId,
+      fileName: file.getName(),
+      mimeType: mime || 'application/octet-stream',
+      size: size,
+      chunkSize: 8 * 1024 * 1024,
+    };
   }
 
   const blob = file.getBlob();
@@ -1311,6 +1359,41 @@ function getDownloadData(sessionToken, fileId) {
     fileName: file.getName(),
     mimeType: blob.getContentType() || 'application/octet-stream',
     base64: Utilities.base64Encode(blob.getBytes()),
+  };
+}
+
+function getDownloadChunk(sessionToken, fileId, offset, length) {
+  const session = requireSession_(sessionToken);
+  assertAccessAllowed_(session, fileId, false, false);
+  const file = DriveApp.getFileById(fileId);
+  if (!session.isAdmin && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+    throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
+  }
+  const totalSize = Number(file.getSize() || 0);
+  const start = Math.max(0, Number(offset || 0));
+  const reqLen = Math.min(10 * 1024 * 1024, Math.max(1024, Number(length || (8 * 1024 * 1024))));
+  if (start >= totalSize) {
+    return { ok: true, base64: '', offset: start, length: 0, totalSize: totalSize, done: true };
+  }
+  const end = Math.min(totalSize - 1, start + reqLen - 1);
+  const headers = driveApiHeaders_();
+  headers['Range'] = 'bytes=' + start + '-' + end;
+  const res = UrlFetchApp.fetch(
+    'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true',
+    { method: 'get', headers: headers, muteHttpExceptions: true }
+  );
+  const code = res.getResponseCode();
+  if (code !== 200 && code !== 206) {
+    throw new Error('청크 다운로드 실패 (HTTP ' + code + ')');
+  }
+  const bytes = res.getContent();
+  return {
+    ok: true,
+    base64: Utilities.base64Encode(bytes),
+    offset: start,
+    length: bytes.length,
+    totalSize: totalSize,
+    done: (start + bytes.length) >= totalSize,
   };
 }
 
@@ -1339,7 +1422,7 @@ function saveFileText(sessionToken, fileId, content) {
 
   const file = DriveApp.getFileById(fileId);
   file.setContent(String(content || ''));
-  return serializeFile_(file);
+  return serializeFile_(file, !!session.isAdmin);
 }
 
 function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, replaceFileId) {
@@ -1357,14 +1440,14 @@ function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, repl
     oldFile.setTrashed(true);
     const isPhotoRep = /^image\/|video\//i.test(mimeType || '') || /\.(jpg|jpeg|png|webp|heic|mp4|mov)$/i.test(safeName);
     reportPortalActivity_(session, isPhotoRep ? 'photo_upload' : 'file_upload', safeName, 1, '포털 파일 덮어쓰기 업로드');
-    return serializeFile_(newFile);
+    return serializeFile_(newFile, !!session.isAdmin);
   }
 
   assertAccessAllowed_(session, folderId, true, true);
   const created = DriveApp.getFolderById(folderId).createFile(blob);
   const isPhotoNew = /^image\/|video\//i.test(mimeType || '') || /\.(jpg|jpeg|png|webp|heic|mp4|mov)$/i.test(safeName);
   reportPortalActivity_(session, isPhotoNew ? 'photo_upload' : 'file_upload', safeName, 1, '포털 파일 업로드');
-  return serializeFile_(created);
+  return serializeFile_(created, !!session.isAdmin);
 }
 
 function renameItem(sessionToken, itemId, isFolder, newName) {
@@ -1387,7 +1470,7 @@ function renameItem(sessionToken, itemId, isFolder, newName) {
   }
   const f = DriveApp.getFileById(itemId);
   f.setName(trimmed);
-  return serializeFile_(f);
+  return serializeFile_(f, !!session.isAdmin);
 }
 
 function createFolder(sessionToken, parentId, folderName) {
@@ -1402,7 +1485,7 @@ function createFolder(sessionToken, parentId, folderName) {
     name: created.getName(),
     isFolder: true,
     updatedAt: created.getLastUpdated().toISOString(),
-    webUrl: created.getUrl(),
+    webUrl: session.isAdmin ? created.getUrl() : '',
   };
 }
 
@@ -1831,7 +1914,7 @@ function listItemsForDownload(sessionToken, items) {
         path: relPath,
         size: size,
         mimeType: mime,
-        downloadUrl: getDirectDownloadUrl_(it.id, mime)
+        downloadUrl: session.isAdmin ? getDirectDownloadUrl_(it.id, mime) : ''
       });
       totalSize += size;
     }
@@ -1912,7 +1995,7 @@ function listItemsForDownload(sessionToken, items) {
             path: uniquePath,
             size: size,
             mimeType: chMime,
-            downloadUrl: getDirectDownloadUrl_(ch.id, chMime)
+            downloadUrl: session.isAdmin ? getDirectDownloadUrl_(ch.id, chMime) : ''
           });
           totalSize += size;
         }
@@ -2096,7 +2179,7 @@ function getFilesBatchForZip(sessionToken, fileItems) {
         id: reqItem.id,
         mode: 'url',
         fileName: rawName,
-        downloadUrl: getDirectDownloadUrl_(reqItem.id, mime),
+        downloadUrl: session.isAdmin ? getDirectDownloadUrl_(reqItem.id, mime) : '',
         tooLarge: size > 28 * 1024 * 1024,
         size: size
       });
@@ -2603,4 +2686,317 @@ function getClientPortalFilesBatchForZip(token, pin, fileIds) {
     appendClientDownloadActivity_(link, results.map(function (r) { return r.name; }).slice(0, 3).join(', '), results.length, '고객사 전용 홈페이지 일괄 ZIP 다운로드');
   }
   return { files: results };
+}
+
+
+/* ============================================================================
+ * 10. DriveCam Pro (캠프로) GAS 보안 프록시 & 분할 업로드 (v6.5.0)
+ *     - 5.1.PHOTO(기업체) 폴더를 '제한됨(비공개)'으로 잠궈도 캠프로 100% 정상 작동
+ *     - 세션 + 주기업/하위기업 격리(assertAccessAllowed_) 엄격 적용
+ * ============================================================================ */
+
+function getCamproPhotoRoot_(session) {
+  const roots = (session && session.roots) || {};
+  const photo = roots.photo;
+  if (!photo || !photo.folderId) {
+    throw new Error('사진공유폴더(5.1.PHOTO) 접근 권한이 없습니다. 관리자에게 문의하세요.');
+  }
+  return photo;
+}
+
+function assertCamproItemAccess_(session, itemId, isFolderHint, requireWrite) {
+  const photoRoot = getCamproPhotoRoot_(session);
+  const resolvedId = (itemId === 'root' || !itemId) ? photoRoot.folderId : String(itemId);
+  let matchedRoot = null;
+  if (isFolderHint === true || isFolderHint === false) {
+    matchedRoot = assertAccessAllowed_(session, resolvedId, isFolderHint, !!requireWrite);
+  } else {
+    try {
+      matchedRoot = assertAccessAllowed_(session, resolvedId, true, !!requireWrite);
+    } catch (e1) {
+      matchedRoot = assertAccessAllowed_(session, resolvedId, false, !!requireWrite);
+    }
+  }
+  if (!session.isAdmin && matchedRoot && matchedRoot.folderId !== photoRoot.folderId) {
+    throw new Error('캠프로는 배정된 사진공유폴더(5.1.PHOTO) 내에서만 접근할 수 있습니다.');
+  }
+  return { resolvedId: resolvedId, photoRoot: photoRoot, matchedRoot: matchedRoot };
+}
+
+function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary) {
+  const session = requireSession_(sessionToken);
+  const photoRoot = getCamproPhotoRoot_(session);
+  const upperMethod = String(method || 'GET').toUpperCase();
+  const cleanPath = String(path || '').replace(/^\/+/, '');
+  const qObj = (query && typeof query === 'object') ? Object.assign({}, query) : {};
+  const headers = driveApiHeaders_();
+
+  // 1) GET /files (목록 조회 및 검색)
+  if (upperMethod === 'GET' && cleanPath === 'files') {
+    let qStr = String(qObj.q || '');
+    // 'root' in parents -> 배정된 사진 루트 폴더로 자동 매핑
+    qStr = qStr.replace(/'root'\s+in\s+parents/gi, "'" + photoRoot.folderId + "' in parents");
+    let targetParentId = null;
+    const parentMatch = qStr.match(/'([^']+)'\s+in\s+parents/i);
+    if (parentMatch && parentMatch[1]) {
+      targetParentId = parentMatch[1];
+      assertCamproItemAccess_(session, targetParentId, true, false);
+    } else if (/sharedWithMe\s*=\s*true/i.test(qStr)) {
+      // 공유폴더 탭: 비공개 잠금 환경에서는 배정된 사진 루트 자체의 하위 폴더를 표시
+      qStr = "'" + photoRoot.folderId + "' in parents and trashed = false";
+      targetParentId = photoRoot.folderId;
+    } else if (/trashed\s*=\s*true/i.test(qStr) || /starred\s*=\s*true/i.test(qStr)) {
+      // 휴지통/즐겨찾기 검색 시 사용자 사진 루트 하위 항목만 필터링하도록 표시
+      targetParentId = null;
+    } else {
+      // 부모 지정 없는 일반 검색은 사진 루트 하위로 강제 제한
+      qStr = qStr ? ("'" + photoRoot.folderId + "' in parents and (" + qStr + ")") : ("'" + photoRoot.folderId + "' in parents and trashed = false");
+      targetParentId = photoRoot.folderId;
+    }
+
+    qObj.q = qStr;
+    qObj.supportsAllDrives = 'true';
+    qObj.includeItemsFromAllDrives = 'true';
+
+    const qs = Object.keys(qObj).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(String(qObj[k]));
+    }).join('&');
+
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?' + qs, {
+      method: 'get',
+      headers: headers,
+      muteHttpExceptions: true,
+    });
+    const code = res.getResponseCode();
+    let parsed = {};
+    try { parsed = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+
+    if (code >= 200 && code < 300 && Array.isArray(parsed.files)) {
+      // 하위기업 격리 계정이 사진 루트를 조회할 때 허용된 하위기업 폴더만 필터링
+      const allowedSubs = Array.isArray(photoRoot.allowedSubFolderIds) ? photoRoot.allowedSubFolderIds : [];
+      if (targetParentId === photoRoot.folderId && allowedSubs.length > 0 && !session.isAdmin) {
+        const allowSet = {};
+        allowedSubs.forEach(function (sid) { allowSet[sid] = true; });
+        parsed.files = parsed.files.filter(function (f) { return !!allowSet[f.id]; });
+      } else if (!targetParentId && !session.isAdmin) {
+        // 전역 쿼리(휴지통 등) 결과 중 권한 범위 밖 항목 제거
+        parsed.files = parsed.files.filter(function (f) {
+          try {
+            const isDir = f.mimeType === 'application/vnd.google-apps.folder';
+            assertCamproItemAccess_(session, f.id, isDir, false);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        });
+      }
+    }
+    return { ok: code >= 200 && code < 300, status: code, data: parsed };
+  }
+
+  // 2) POST /files (폴더 생성 등 메타데이터 생성)
+  if (upperMethod === 'POST' && cleanPath === 'files') {
+    let bodyObj = {};
+    try { bodyObj = typeof bodyJson === 'string' ? JSON.parse(bodyJson || '{}') : (bodyJson || {}); } catch (e) {}
+    if (!Array.isArray(bodyObj.parents) || bodyObj.parents.length === 0) {
+      bodyObj.parents = [photoRoot.folderId];
+    } else {
+      bodyObj.parents = bodyObj.parents.map(function (pid) {
+        return pid === 'root' ? photoRoot.folderId : pid;
+      });
+    }
+    assertCamproItemAccess_(session, bodyObj.parents[0], true, true);
+    qObj.supportsAllDrives = 'true';
+    const qs = Object.keys(qObj).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(String(qObj[k]));
+    }).join('&');
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?' + qs, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: headers,
+      payload: JSON.stringify(bodyObj),
+      muteHttpExceptions: true,
+    });
+    const code = res.getResponseCode();
+    let parsed = {};
+    try { parsed = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    return { ok: code >= 200 && code < 300, status: code, data: parsed };
+  }
+
+  // 3) POST /files/<id>/copy (파일 복사)
+  const copyMatch = cleanPath.match(/^files\/([^\/]+)\/copy$/);
+  if (upperMethod === 'POST' && copyMatch) {
+    const srcId = decodeURIComponent(copyMatch[1]);
+    assertCamproItemAccess_(session, srcId, false, false);
+    let bodyObj = {};
+    try { bodyObj = typeof bodyJson === 'string' ? JSON.parse(bodyJson || '{}') : (bodyJson || {}); } catch (e) {}
+    if (Array.isArray(bodyObj.parents) && bodyObj.parents.length > 0) {
+      bodyObj.parents = bodyObj.parents.map(function (pid) { return pid === 'root' ? photoRoot.folderId : pid; });
+      assertCamproItemAccess_(session, bodyObj.parents[0], true, true);
+    }
+    qObj.supportsAllDrives = 'true';
+    const qs = Object.keys(qObj).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(String(qObj[k]));
+    }).join('&');
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(srcId) + '/copy?' + qs, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: headers,
+      payload: JSON.stringify(bodyObj),
+      muteHttpExceptions: true,
+    });
+    const code = res.getResponseCode();
+    let parsed = {};
+    try { parsed = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    return { ok: code >= 200 && code < 300, status: code, data: parsed };
+  }
+
+  // 4) GET / PATCH / DELETE /files/<id>
+  const itemMatch = cleanPath.match(/^files\/([^\/]+)$/);
+  if (itemMatch) {
+    const rawId = decodeURIComponent(itemMatch[1]);
+    const requireWrite = (upperMethod === 'PATCH' || upperMethod === 'DELETE');
+    const checked = assertCamproItemAccess_(session, rawId, null, requireWrite);
+    const targetId = checked.resolvedId;
+
+    if (upperMethod === 'PATCH' && qObj.addParents) {
+      const addList = String(qObj.addParents).split(',').map(function (p) {
+        return p.trim() === 'root' ? photoRoot.folderId : p.trim();
+      });
+      addList.forEach(function (pid) { assertCamproItemAccess_(session, pid, true, true); });
+      qObj.addParents = addList.join(',');
+    }
+    if (upperMethod === 'PATCH' && qObj.removeParents) {
+      qObj.removeParents = String(qObj.removeParents).split(',').map(function (p) {
+        return p.trim() === 'root' ? photoRoot.folderId : p.trim();
+      }).join(',');
+    }
+
+    qObj.supportsAllDrives = 'true';
+    const qs = Object.keys(qObj).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(String(qObj[k]));
+    }).join('&');
+    const url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(targetId) + '?' + qs;
+
+    if (upperMethod === 'GET' && (isBinary || qObj.alt === 'media')) {
+      const res = UrlFetchApp.fetch(url, { method: 'get', headers: headers, muteHttpExceptions: true });
+      const code = res.getResponseCode();
+      if (code < 200 || code >= 300) {
+        return { ok: false, status: code, error: '파일 다운로드 실패 (HTTP ' + code + ')' };
+      }
+      const bytes = res.getContent();
+      const ct = (res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || 'application/octet-stream');
+      return {
+        ok: true,
+        status: code,
+        isBinary: true,
+        mimeType: ct,
+        base64: Utilities.base64Encode(bytes),
+      };
+    }
+
+    const fetchOpts = {
+      method: upperMethod.toLowerCase(),
+      headers: headers,
+      muteHttpExceptions: true,
+    };
+    if (upperMethod === 'PATCH' && bodyJson) {
+      fetchOpts.contentType = 'application/json';
+      fetchOpts.payload = typeof bodyJson === 'string' ? bodyJson : JSON.stringify(bodyJson);
+    }
+    const res = UrlFetchApp.fetch(url, fetchOpts);
+    const code = res.getResponseCode();
+    let parsed = {};
+    try { parsed = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    return { ok: code >= 200 && code < 300, status: code, data: parsed };
+  }
+
+  throw new Error('허용되지 않은 Drive API 요청입니다: ' + upperMethod + ' /' + cleanPath);
+}
+
+function camproUploadInit(sessionToken, folderId, fileName, mimeType, totalSize) {
+  const session = requireSession_(sessionToken);
+  const checked = assertCamproItemAccess_(session, folderId || 'root', true, true);
+  const targetFolderId = checked.resolvedId;
+  const cleanName = String(fileName || ('IMG_' + Date.now() + '.jpg')).trim();
+  const cleanMime = String(mimeType || 'application/octet-stream').trim();
+  const sizeNum = Number(totalSize || 0);
+  if (sizeNum <= 0) throw new Error('업로드할 파일 크기가 올바르지 않습니다.');
+
+  const headers = driveApiHeaders_();
+  headers['X-Upload-Content-Type'] = cleanMime;
+  headers['X-Upload-Content-Length'] = String(sizeNum);
+
+  const meta = {
+    name: cleanName,
+    mimeType: cleanMime,
+    parents: [targetFolderId],
+  };
+
+  const res = UrlFetchApp.fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,modifiedTime,thumbnailLink,parents',
+    {
+      method: 'post',
+      contentType: 'application/json; charset=UTF-8',
+      headers: headers,
+      payload: JSON.stringify(meta),
+      muteHttpExceptions: true,
+    }
+  );
+  const code = res.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('업로드 세션 초기화 실패 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
+  }
+  const respHeaders = res.getAllHeaders ? res.getAllHeaders() : res.getHeaders();
+  const uploadUrl = respHeaders['Location'] || respHeaders['location'] || '';
+  if (!uploadUrl) throw new Error('Google Drive 업로드 세션 URL을 받지 못했습니다.');
+
+  const uploadId = 'cu_' + Utilities.getUuid().replace(/-/g, '');
+  const cacheVal = JSON.stringify({
+    uploadUrl: uploadUrl,
+    folderId: targetFolderId,
+    fileName: cleanName,
+    mimeType: cleanMime,
+    totalSize: sizeNum,
+    email: session.email,
+  });
+  CacheService.getScriptCache().put(uploadId, cacheVal, 21600);
+  return { ok: true, uploadId: uploadId, chunkSize: 2 * 1024 * 1024 };
+}
+
+function camproUploadChunk(sessionToken, uploadId, offset, totalSize, base64Chunk) {
+  const session = requireSession_(sessionToken);
+  const raw = CacheService.getScriptCache().get(String(uploadId || ''));
+  if (!raw) throw new Error('업로드 세션이 만료되었습니다. 재업로드를 시도해 주세요.');
+  const meta = JSON.parse(raw);
+  if (meta.email !== session.email) throw new Error('업로드 세션 권한이 일치하지 않습니다.');
+
+  const bytes = Utilities.base64Decode(String(base64Chunk || ''));
+  const start = Number(offset || 0);
+  const total = Number(totalSize || meta.totalSize || bytes.length);
+  const end = start + bytes.length - 1;
+
+  const res = UrlFetchApp.fetch(meta.uploadUrl, {
+    method: 'put',
+    contentType: meta.mimeType || 'application/octet-stream',
+    headers: {
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + total,
+    },
+    payload: bytes,
+    muteHttpExceptions: true,
+  });
+  const code = res.getResponseCode();
+  if (code === 308) {
+    return { ok: true, done: false, nextOffset: end + 1 };
+  }
+  if (code === 200 || code === 201) {
+    CacheService.getScriptCache().remove(String(uploadId));
+    let fileObj = {};
+    try { fileObj = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    try {
+      reportPortalActivity_(session, 'campro_upload', meta.fileName, 1, '캠프로 보안 업로드 (' + Math.round(total / 1024) + 'KB)');
+    } catch (eLog) {}
+    return { ok: true, done: true, file: fileObj };
+  }
+  throw new Error('청크 업로드 실패 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
 }
