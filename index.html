@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.6.5</title>
+  <title>오독포탈 · AuDoc Portal v6.6.6</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -924,7 +924,7 @@
       .brand-sub-en { display: none; }
     }
 
-    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.5) ================= */
+    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.6) ================= */
     .dl-mgr-wrap {
       position: relative;
       display: inline-flex;
@@ -1191,7 +1191,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.5</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.6</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1233,7 +1233,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.5 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.5</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.6 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.6</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -2627,26 +2627,40 @@
       if (res.mode === 'chunked') {
         const total = Number(res.size || item.size || 0);
         const chunkSize = Number(res.chunkSize || (8 * 1024 * 1024));
-        const parts = [];
-        let offset = 0;
-        while (offset < total) {
-          const ch = await callApi('getDownloadChunk', {
-            sessionToken: STATE.sessionToken,
-            fileId: item.id,
-            offset: offset,
-            length: chunkSize,
-          });
-          if (!ch || !ch.ok) throw new Error('분할 다운로드에 실패했습니다.');
-          const bytes = base64ToUint8Array_(ch.base64);
-          if (bytes.length > 0) parts.push(bytes);
-          offset += bytes.length;
-          if (typeof onProgress === 'function' && total > 0) {
-            onProgress(Math.min(100, Math.round((offset / total) * 100)));
-          }
-          if (ch.done || bytes.length === 0) break;
+        const ranges = [];
+        for (let off = 0, idx = 0; off < total; off += chunkSize, idx++) {
+          ranges.push({ idx: idx, offset: off, length: Math.min(chunkSize, total - off) });
         }
+        const parts = new Array(ranges.length);
+        let loadedBytes = 0;
+        let cursor = 0;
+        const CHUNK_CONCURRENCY = Math.min(4, Math.max(1, ranges.length));
+
+        async function chunkWorker() {
+          while (cursor < ranges.length) {
+            const job = ranges[cursor++];
+            const ch = await callApi('getDownloadChunk', {
+              sessionToken: STATE.sessionToken,
+              fileId: item.id,
+              offset: job.offset,
+              length: job.length,
+            });
+            if (!ch || !ch.ok) throw new Error('분할 다운로드에 실패했습니다.');
+            const bytes = base64ToUint8Array_(ch.base64);
+            parts[job.idx] = bytes;
+            loadedBytes += bytes.length;
+            if (typeof onProgress === 'function' && total > 0) {
+              onProgress(Math.min(100, Math.round((loadedBytes / total) * 100)));
+            }
+          }
+        }
+
+        const workers = [];
+        for (let w = 0; w < CHUNK_CONCURRENCY; w++) workers.push(chunkWorker());
+        await Promise.all(workers);
+
         return {
-          blob: new Blob(parts, { type: res.mimeType || item.mimeType || 'application/octet-stream' }),
+          blob: new Blob(parts.filter(Boolean), { type: res.mimeType || item.mimeType || 'application/octet-stream' }),
           fileName: res.fileName || item.name,
         };
       }
@@ -2691,7 +2705,7 @@
       }
     }
 
-    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.5) ================= */
+    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.6) ================= */
     const DOWNLOAD_HISTORY = [];
     let DL_SEQ = 1;
 
@@ -2828,7 +2842,7 @@
           }
         } catch (e) {}
       }
-      showToast('💡 파일은 Windows 기본 "다운로드(Downloads)" 폴더에 저장됩니다. (PC 앱 v6.6.5 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
+      showToast('💡 파일은 Windows 기본 "다운로드(Downloads)" 폴더에 저장됩니다. (PC 앱 v6.6.6 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
     }
 
     async function openDownloadItemNative(dlId) {
@@ -2852,7 +2866,7 @@
         showToast('⏳ 아직 다운로드가 진행 중입니다 (' + (rec.pct || 0) + '%)');
         return;
       }
-      // 1) 신버전 PC 앱(v6.6.5+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
+      // 1) 신버전 PC 앱(v6.6.6+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
       if (isHybridPcApp() && typeof window.pywebview.api.reveal_in_explorer === 'function') {
         try {
           const target = rec.savedPath || rec.folderPath || '';
@@ -2863,9 +2877,9 @@
           }
         } catch (e) {}
       }
-      // 2) 구버전 PC 앱(v6.6.3 등) 폴백: 탐색기 브리지(copy_items_for_explorer_paste)로 탐색기 창 즉시 오픈
-      if (isHybridPcApp() && rec.item && typeof window.pywebview.api.copy_items_for_explorer_paste === 'function') {
-        startNativeExplorerCopy([rec.item], true);
+      // 2) 구버전 PC 앱(v6.6.3 등) 안내 (재다운로드/탐색기 복사 트리거 방지)
+      if (isHybridPcApp()) {
+        showToast('📁 파일은 "내 PC > 다운로드(Downloads)" 폴더에 저장되었습니다. (PC 앱 v6.6.6 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
         return;
       }
       // 3) 일반 웹 브라우저 안내
@@ -2884,7 +2898,7 @@
         item: item
       });
 
-      // 1순위: PC 앱(v6.6.5+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
+      // 1순위: PC 앱(v6.6.6+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
       if (isHybridPcApp() && typeof window.pywebview.api.download_file_to_downloads === 'function') {
         try {
           const res = await window.pywebview.api.download_file_to_downloads(
@@ -3085,13 +3099,76 @@
       promptOrStartFolderDownload([item]);
     }
 
-    function handleBatchDownloadFilesOnly() {
+    async function handleBatchDownloadFilesOnly() {
       const files = getSelectedItems().filter(function (it) { return !it.isFolder; });
       if (!files.length) { showToast('다운로드할 파일을 선택해 주세요.'); return; }
-      files.forEach(function (f, i) {
-        setTimeout(function () { triggerDirectDownload(f); }, i * 320);
-      });
-      showToast(files.length + '개 파일 다운로드를 시작합니다.');
+      if (files.length === 1) {
+        triggerDirectDownload(files[0]);
+        return;
+      }
+
+      // 1순위: PC 앱(v6.6.6+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
+      if (isHybridPcApp() && typeof window.pywebview.api.download_files_to_downloads === 'function') {
+        const totalBytes = files.reduce(function (acc, f) { return acc + Number(f.size || 0); }, 0);
+        const label = files[0].name + ' 외 ' + (files.length - 1) + '건';
+        const entry = addDownloadEntry({
+          name: label,
+          sizeText: totalBytes ? formatBytes(totalBytes) : (files.length + '개 파일'),
+          status: 'downloading',
+          pct: 5,
+          statusText: '⚡ ' + files.length + '개 파일 일괄 병렬 다운로드 중...',
+          item: files[0]
+        });
+        showToast('⚡ ' + files.length + '개 파일을 다운로드 폴더에 한 번에 저장 중입니다...');
+        try {
+          const payload = files.map(function (f) {
+            return { id: f.id, name: f.name, size: Number(f.size || 0) };
+          });
+          const res = await window.pywebview.api.download_files_to_downloads(
+            STATE.sessionToken,
+            payload,
+            entry.id
+          );
+          if (res && res.ok) {
+            const failTxt = res.failedCount ? (' (실패 ' + res.failedCount + '건)') : '';
+            updateDownloadEntry(entry.id, {
+              sizeText: res.totalBytes ? formatBytes(res.totalBytes) : entry.sizeText,
+              status: 'done',
+              pct: 100,
+              statusText: (res.okCount || files.length) + '개 저장 완료' + failTxt + ' · 클릭하여 탐색기 열기',
+              savedPath: res.savedPath || '',
+              folderPath: res.folderPath || ''
+            });
+            showToast('✅ ' + (res.okCount || files.length) + '개 파일 다운로드 완료! 상단 [다운로드]에서 클릭하면 탐색기로 바로 열립니다.');
+            return;
+          }
+          throw new Error((res && res.error) || '일괄 다운로드 실패');
+        } catch (err) {
+          updateDownloadEntry(entry.id, {
+            status: 'error',
+            pct: 0,
+            statusText: '실패: ' + (err.message || String(err))
+          });
+          showToast('❌ 일괄 다운로드 실패: ' + (err.message || String(err)));
+          return;
+        }
+      }
+
+      // 2순위: 웹 브라우저 / 구버전 PC 앱 → 동시성 3 제한 병렬 큐 (브라우저 차단 방지)
+      showToast('⚡ ' + files.length + '개 파일 다운로드를 시작합니다.');
+      let cursor = 0;
+      const WEB_CONCURRENCY = Math.min(3, files.length);
+      async function webDlWorker() {
+        while (cursor < files.length) {
+          const f = files[cursor++];
+          try {
+            await triggerDirectDownload(f);
+          } catch (_) {}
+        }
+      }
+      const workers = [];
+      for (let w = 0; w < WEB_CONCURRENCY; w++) workers.push(webDlWorker());
+      await Promise.all(workers);
     }
 
     function handleBatchDownload() {
@@ -3178,8 +3255,8 @@
     }
 
     function buildDownloadBatches(files) {
-      const MAX_BATCH_COUNT = 6;
-      const MAX_BATCH_BYTES = 8 * 1024 * 1024;
+      const MAX_BATCH_COUNT = 8;
+      const MAX_BATCH_BYTES = 10 * 1024 * 1024;
       const batches = [];
       let cur = [];
       let curBytes = 0;
@@ -3201,7 +3278,7 @@
     async function runFastBatchedDownload(files, onFileReady, onProgress) {
       const total = files.length;
       const batches = buildDownloadBatches(files);
-      const CONCURRENCY = 3;
+      const CONCURRENCY = 5;
       let batchCursor = 0;
       let done = 0;
       let okCount = 0;
@@ -5074,7 +5151,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.6.5';
+      const APP_VERSION = '6.6.6';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 

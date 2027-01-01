@@ -21,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.6.5"
+PC_APP_VERSION = "6.6.6"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -105,7 +105,7 @@ def copy_paths_to_windows_clipboard(paths: list) -> bool:
 # ==============================================================================
 # 3. 초고속 멀티스레드 폴더 다운로드 엔진 (Python 4스레드 × 6파일 배치 = 24개 동시 수신)
 # ==============================================================================
-def build_batches(files: list, max_count: int = 6, max_bytes: int = 8 * 1024 * 1024) -> list:
+def build_batches(files: list, max_count: int = 8, max_bytes: int = 10 * 1024 * 1024) -> list:
     batches = []
     cur = []
     cur_bytes = 0
@@ -125,6 +125,71 @@ def build_batches(files: list, max_count: int = 6, max_bytes: int = 8 * 1024 * 1
 def safe_join_under(base_dir: str, rel_path: str) -> str:
     parts = [p for p in str(rel_path or "").replace("\\", "/").split("/") if p and p not in (".", "..")]
     return os.path.join(base_dir, *parts) if parts else base_dir
+
+
+def download_chunked_file_parallel(
+    session_token: str,
+    file_id: str,
+    total_sz: int,
+    ch_sz: int,
+    target_path: str,
+    progress_cb=None,
+    max_workers: int = 4,
+) -> int:
+    """15MB 초과 대용량 파일을 4중 병렬 청크로 수신하여 순서대로 디스크에 저장."""
+    if total_sz <= 0:
+        with open(target_path, "wb"):
+            pass
+        return 0
+
+    ch_sz = max(1024 * 1024, min(10 * 1024 * 1024, int(ch_sz or (8 * 1024 * 1024))))
+    ranges = []
+    off = 0
+    idx = 0
+    while off < total_sz:
+        ranges.append((idx, off, min(ch_sz, total_sz - off)))
+        off += ch_sz
+        idx += 1
+
+    parts = [None] * len(ranges)
+    lock = threading.Lock()
+    loaded = {"bytes": 0}
+
+    def fetch_one(job):
+        j_idx, j_off, j_len = job
+        ch = call_gas_api(
+            "getDownloadChunk",
+            {
+                "sessionToken": session_token,
+                "fileId": file_id,
+                "offset": j_off,
+                "length": j_len,
+            },
+            timeout=120,
+        )
+        if not ch or not ch.get("ok"):
+            raise RuntimeError("청크 다운로드 실패")
+        b = base64.b64decode(ch.get("base64") or "")
+        parts[j_idx] = b
+        with lock:
+            loaded["bytes"] += len(b)
+            if progress_cb:
+                pct = 10 + int((loaded["bytes"] / max(1, total_sz)) * 85)
+                progress_cb(min(96, pct), f"병렬 다운로드 중... ({min(96, pct)}%)")
+
+    workers = min(max_workers, max(1, len(ranges)))
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(fetch_one, job) for job in ranges]
+        for fut in futs:
+            fut.result()
+
+    written = 0
+    with open(target_path, "wb") as fp_out:
+        for part in parts:
+            if part:
+                fp_out.write(part)
+                written += len(part)
+    return written
 
 
 def download_items_to_local_dir(session_token: str, items: list, dest_dir: str, progress_cb=None) -> dict:
@@ -169,23 +234,13 @@ def download_items_to_local_dir(session_token: str, items: list, dest_dir: str, 
                     with lock:
                         state["ok"] += 1
                 elif r.get("mode") == "chunked" and r.get("fileId"):
-                    total_sz = int(r.get("size") or 0)
-                    ch_sz = int(r.get("chunkSize") or (8 * 1024 * 1024))
-                    offset = 0
-                    with open(target_path, "wb") as fp_out:
-                        while offset < total_sz:
-                            ch = call_gas_api("getDownloadChunk", {
-                                "sessionToken": session_token,
-                                "fileId": r["fileId"],
-                                "offset": offset,
-                                "length": ch_sz,
-                            }, timeout=120)
-                            b = base64.b64decode(ch.get("base64") or "")
-                            if b:
-                                fp_out.write(b)
-                                offset += len(b)
-                            if ch.get("done") or not b:
-                                break
+                    download_chunked_file_parallel(
+                        session_token,
+                        r["fileId"],
+                        int(r.get("size") or 0),
+                        int(r.get("chunkSize") or (8 * 1024 * 1024)),
+                        target_path,
+                    )
                     with lock:
                         state["ok"] += 1
                 elif r.get("mode") == "url" and r.get("downloadUrl"):
@@ -222,7 +277,7 @@ def download_items_to_local_dir(session_token: str, items: list, dest_dir: str, 
                     if progress_cb:
                         progress_cb(pct, f"⚡ 저장 중 ({state['done']} / {total})", f["path"])
 
-    with ThreadPoolExecutor(max_workers=4) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         list(ex.map(process_batch, batches))
 
     return {
@@ -518,12 +573,12 @@ class PortalNativeApi:
             return {"ok": False, "error": str(err)}
 
     def download_file_to_downloads(self, session_token: str, file_id: str, file_name: str, dl_id: str = "") -> dict:
-        """단일 파일을 Windows 기본 다운로드 폴더에 직접 저장하고 실시간 진행률 및 저장 경로 반환."""
+        """단일 파일을 Windows 기본 다운로드 폴더에 직접 저장(대용량 4중 병렬 청크 지원)."""
         downloads_dir = get_windows_downloads_dir()
         os.makedirs(downloads_dir, exist_ok=True)
         try:
             self._emit_download_progress(dl_id, 5, "다운로드 준비 중...", downloads_dir)
-            r = call_gas_api("getFileBlobForZip", {"sessionToken": session_token, "fileId": file_id}, timeout=120)
+            r = call_gas_api("getDownloadData", {"sessionToken": session_token, "fileId": file_id}, timeout=120)
             actual_name = r.get("fileName") or file_name or "download"
             target_path = make_unique_filepath(downloads_dir, actual_name)
 
@@ -542,32 +597,21 @@ class PortalNativeApi:
                 }
 
             if r.get("mode") == "chunked" and r.get("fileId"):
-                total_sz = int(r.get("size") or 0)
-                ch_sz = int(r.get("chunkSize") or (8 * 1024 * 1024))
-                offset = 0
-                with open(target_path, "wb") as fp_out:
-                    while offset < total_sz:
-                        pct = 10 + int((offset / max(1, total_sz)) * 85)
-                        self._emit_download_progress(dl_id, pct, f"다운로드 중... ({pct}%)", os.path.basename(target_path))
-                        ch = call_gas_api("getDownloadChunk", {
-                            "sessionToken": session_token,
-                            "fileId": r["fileId"],
-                            "offset": offset,
-                            "length": ch_sz,
-                        }, timeout=120)
-                        b = base64.b64decode(ch.get("base64") or "")
-                        if b:
-                            fp_out.write(b)
-                            offset += len(b)
-                        if ch.get("done") or not b:
-                            break
+                written = download_chunked_file_parallel(
+                    session_token,
+                    r["fileId"],
+                    int(r.get("size") or 0),
+                    int(r.get("chunkSize") or (8 * 1024 * 1024)),
+                    target_path,
+                    progress_cb=lambda p, msg: self._emit_download_progress(dl_id, p, msg, os.path.basename(target_path)),
+                )
                 self._emit_download_progress(dl_id, 100, "저장 완료", target_path)
                 return {
                     "ok": True,
                     "savedPath": target_path,
                     "folderPath": downloads_dir,
                     "fileName": os.path.basename(target_path),
-                    "size": offset,
+                    "size": written,
                 }
 
             if r.get("mode") == "url" and r.get("downloadUrl"):
@@ -591,6 +635,149 @@ class PortalNativeApi:
                 }
 
             return {"ok": False, "error": "서버에서 지원하지 않는 다운로드 형식입니다."}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def download_files_to_downloads(self, session_token: str, items: list, dl_id: str = "") -> dict:
+        """여러 선택 파일을 Windows 기본 다운로드 폴더에 한 번에 병렬 저장."""
+        downloads_dir = get_windows_downloads_dir()
+        os.makedirs(downloads_dir, exist_ok=True)
+        if not items:
+            return {"ok": False, "error": "다운로드할 파일이 없습니다."}
+
+        total = len(items)
+        self._emit_download_progress(dl_id, 5, f"⚡ {total}개 파일 병렬 수신 시작...", downloads_dir)
+
+        small_items = [it for it in items if int(it.get("size") or 0) <= 15 * 1024 * 1024]
+        large_items = [it for it in items if int(it.get("size") or 0) > 15 * 1024 * 1024]
+        batches = build_batches(small_items, max_count=8, max_bytes=10 * 1024 * 1024) if small_items else []
+
+        lock = threading.Lock()
+        state = {"done": 0, "ok": 0, "failed": 0, "bytes": 0, "paths": []}
+
+        def reserve_path(fname: str) -> str:
+            with lock:
+                p = make_unique_filepath(downloads_dir, fname or "download")
+                # 예약 생성으로 동시 스레드 파일명 충돌 방지
+                with open(p, "wb"):
+                    pass
+                return p
+
+        def mark_done(ok: bool, path: str = "", sz: int = 0, label: str = ""):
+            with lock:
+                state["done"] += 1
+                if ok:
+                    state["ok"] += 1
+                    state["bytes"] += int(sz or 0)
+                    if path:
+                        state["paths"].append(path)
+                else:
+                    state["failed"] += 1
+                pct = 5 + int((state["done"] / max(1, total)) * 93)
+                self._emit_download_progress(
+                    dl_id,
+                    min(98, pct),
+                    f"⚡ 병렬 저장 중 ({state['done']} / {total})",
+                    label or os.path.basename(path) if path else downloads_dir,
+                )
+
+        def run_small_batch(batch):
+            file_map = {f["id"]: f for f in batch}
+            req_files = [{"id": f["id"], "name": f["name"]} for f in batch]
+            try:
+                resp = call_gas_api(
+                    "getFilesBatchForZip",
+                    {"sessionToken": session_token, "files": req_files},
+                    timeout=120,
+                )
+                res_list = resp.get("results") or []
+                seen = set()
+                for r in res_list:
+                    fid = r.get("id")
+                    meta = file_map.get(fid)
+                    if not meta:
+                        continue
+                    seen.add(fid)
+                    fname = r.get("fileName") or meta.get("name") or "download"
+                    if r.get("mode") == "base64" and r.get("base64") is not None:
+                        target_path = reserve_path(fname)
+                        data = base64.b64decode(r["base64"])
+                        with open(target_path, "wb") as fp:
+                            fp.write(data)
+                        mark_done(True, target_path, len(data), os.path.basename(target_path))
+                    elif r.get("mode") == "chunked" and r.get("fileId"):
+                        target_path = reserve_path(fname)
+                        written = download_chunked_file_parallel(
+                            session_token,
+                            r["fileId"],
+                            int(r.get("size") or 0),
+                            int(r.get("chunkSize") or (8 * 1024 * 1024)),
+                            target_path,
+                        )
+                        mark_done(True, target_path, written, os.path.basename(target_path))
+                    else:
+                        mark_done(False, "", 0, fname)
+                for f in batch:
+                    if f["id"] not in seen:
+                        mark_done(False, "", 0, f.get("name", ""))
+            except Exception:
+                for f in batch:
+                    run_single_item(f)
+
+        def run_single_item(it):
+            fname = it.get("name") or "download"
+            try:
+                r = call_gas_api("getDownloadData", {"sessionToken": session_token, "fileId": it["id"]}, timeout=120)
+                actual_name = r.get("fileName") or fname
+                target_path = reserve_path(actual_name)
+                if r.get("mode") == "base64" and r.get("base64") is not None:
+                    data = base64.b64decode(r["base64"])
+                    with open(target_path, "wb") as fp:
+                        fp.write(data)
+                    mark_done(True, target_path, len(data), os.path.basename(target_path))
+                elif r.get("mode") == "chunked" and r.get("fileId"):
+                    written = download_chunked_file_parallel(
+                        session_token,
+                        r["fileId"],
+                        int(r.get("size") or 0),
+                        int(r.get("chunkSize") or (8 * 1024 * 1024)),
+                        target_path,
+                    )
+                    mark_done(True, target_path, written, os.path.basename(target_path))
+                elif r.get("mode") == "url" and r.get("downloadUrl"):
+                    req = urllib.request.Request(r["downloadUrl"], headers={"User-Agent": "Mozilla/5.0"})
+                    written = 0
+                    with urllib.request.urlopen(req, timeout=180) as resp_u, open(target_path, "wb") as fp_u:
+                        while True:
+                            chunk = resp_u.read(1024 * 256)
+                            if not chunk:
+                                break
+                            fp_u.write(chunk)
+                            written += len(chunk)
+                    mark_done(True, target_path, written, os.path.basename(target_path))
+                else:
+                    mark_done(False, "", 0, actual_name)
+            except Exception:
+                mark_done(False, "", 0, fname)
+
+        try:
+            with ThreadPoolExecutor(max_workers=5) as ex:
+                futs = [ex.submit(run_small_batch, b) for b in batches]
+                futs += [ex.submit(run_single_item, lf) for lf in large_items]
+                for fut in futs:
+                    fut.result()
+
+            first_path = state["paths"][0] if state["paths"] else ""
+            self._emit_download_progress(dl_id, 100, f"{state['ok']}개 저장 완료", first_path or downloads_dir)
+            return {
+                "ok": state["ok"] > 0,
+                "okCount": state["ok"],
+                "failedCount": state["failed"],
+                "totalBytes": state["bytes"],
+                "savedPath": first_path,
+                "folderPath": downloads_dir,
+                "error": "" if state["ok"] > 0 else "다운로드에 실패했습니다.",
+            }
         except Exception as err:
             return {"ok": False, "error": str(err)}
 

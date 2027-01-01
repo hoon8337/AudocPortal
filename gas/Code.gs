@@ -685,10 +685,18 @@ function requireSession_(sessionToken) {
 
   if (!session) throw new Error('세션이 만료되었습니다. 다시 로그인해 주세요.');
 
-  // password.csv 또는 audoc_auth_meta.json이 수정되었거나 정책 버전이 갱신되었으면 기존 세션을 즉시 재검증
+  // password.csv 또는 audoc_auth_meta.json 수정 시각을 45초 단기 캐싱하여 다운로드/청크 요청당 Drive API 왕복 제거
   try {
-    const csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
-    const metaUpdatedMs = getAuthMetaUpdatedMs_();
+    let csvUpdatedMs = Number(cache.get('META_CSV_UPD_MS_V666') || 0);
+    if (!csvUpdatedMs) {
+      csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
+      try { cache.put('META_CSV_UPD_MS_V666', String(csvUpdatedMs), 45); } catch (_) {}
+    }
+    let metaUpdatedMs = Number(cache.get('META_AUTH_UPD_MS_V666') || -1);
+    if (metaUpdatedMs < 0) {
+      metaUpdatedMs = getAuthMetaUpdatedMs_();
+      try { cache.put('META_AUTH_UPD_MS_V666', String(metaUpdatedMs), 45); } catch (_) {}
+    }
     const needRefresh = restoredFromPersistent
       || session.authPolicyVersion !== 'v6.5.4'
       || !session.csvUpdatedMs
@@ -925,6 +933,29 @@ function fetchParentsBatchFast_(items) {
   return map;
 }
 
+function makeShortAccessCacheKey_(session, itemId, isFolder) {
+  const raw = [
+    session.email || '',
+    itemId,
+    isFolder ? 'D' : 'F',
+    String(session.csvUpdatedMs || 0),
+    String(session.metaUpdatedMs || 0)
+  ].join('|');
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, raw);
+  const hex = digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  return 'ACC666_' + hex;
+}
+
+function saveAccessCacheL2_(l2Key, rootInfo) {
+  try {
+    if (!rootInfo) return;
+    CacheService.getScriptCache().put(l2Key, JSON.stringify({
+      key: rootInfo.key || '',
+      canEdit: !!rootInfo.canEdit
+    }), 60);
+  } catch (_) {}
+}
+
 function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
   if (!itemId) throw new Error('접근 권한이 없는 폴더 또는 파일입니다.');
   const cacheKey = (session.email || '') + ':' + itemId + ':' + (isFolder ? 'D' : 'F');
@@ -932,6 +963,18 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
     const cachedRoot = ACCESS_VERIFY_CACHE_[cacheKey];
     if (requireWrite && !cachedRoot.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
     return cachedRoot;
+  }
+  const l2Key = makeShortAccessCacheKey_(session, itemId, isFolder);
+  try {
+    const l2Raw = CacheService.getScriptCache().get(l2Key);
+    if (l2Raw) {
+      const l2Obj = JSON.parse(l2Raw);
+      ACCESS_VERIFY_CACHE_[cacheKey] = l2Obj;
+      if (requireWrite && !l2Obj.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
+      return l2Obj;
+    }
+  } catch (e) {
+    if (e && e.message && e.message.indexOf('읽기/다운로드 전용') >= 0) throw e;
   }
   const allowedRootIds = {};
   Object.keys(session.roots).forEach(function (k) {
@@ -950,6 +993,7 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
   if (isFolder && allowedSubRootIds[itemId]) {
     const subRootInfo = allowedSubRootIds[itemId];
     ACCESS_VERIFY_CACHE_[cacheKey] = subRootInfo;
+    saveAccessCacheL2_(l2Key, subRootInfo);
     if (requireWrite && !subRootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
     return subRootInfo;
   }
@@ -960,6 +1004,7 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
       throw new Error('하위기업 전용 계정은 상위 주기업 루트에 직접 쓰기할 수 없습니다.');
     }
     ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
+    saveAccessCacheL2_(l2Key, rootInfo);
     if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
     return rootInfo;
   }
@@ -983,6 +1028,8 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
     if (allowedSubRootIds[pid]) {
       const subRootInfo = allowedSubRootIds[pid];
       ACCESS_VERIFY_CACHE_[cacheKey] = subRootInfo;
+      saveAccessCacheL2_(l2Key, subRootInfo);
+    saveAccessCacheL2_(l2Key, subRootInfo);
       if (requireWrite && !subRootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
       return subRootInfo;
     }
@@ -992,6 +1039,8 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
         throw new Error('허용되지 않은 하위기업 폴더 또는 파일입니다.');
       }
       ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
+      saveAccessCacheL2_(l2Key, rootInfo);
+    saveAccessCacheL2_(l2Key, rootInfo);
       if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
       return rootInfo;
     }
@@ -1434,11 +1483,22 @@ function getDownloadData(sessionToken, fileId) {
 function getDownloadChunk(sessionToken, fileId, offset, length) {
   const session = requireSession_(sessionToken);
   const accessRoot = assertAccessAllowed_(session, fileId, false, false);
-  const file = DriveApp.getFileById(fileId);
-  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+  const cache = CacheService.getScriptCache();
+  const fMetaKey = 'FMETA666_' + fileId;
+  let fMeta = null;
+  try {
+    const rawMeta = cache.get(fMetaKey);
+    if (rawMeta) fMeta = JSON.parse(rawMeta);
+  } catch (_) {}
+  if (!fMeta) {
+    const file = DriveApp.getFileById(fileId);
+    fMeta = { name: file.getName(), size: Number(file.getSize() || 0) };
+    try { cache.put(fMetaKey, JSON.stringify(fMeta), 60); } catch (_) {}
+  }
+  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(fMeta.name, session.fileFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
-  const totalSize = Number(file.getSize() || 0);
+  const totalSize = Number(fMeta.size || 0);
   const start = Math.max(0, Number(offset || 0));
   const reqLen = Math.min(10 * 1024 * 1024, Math.max(1024, Number(length || (8 * 1024 * 1024))));
   if (start >= totalSize) {
@@ -2243,14 +2303,24 @@ function getFilesBatchForZip(sessionToken, fileItems) {
         url: baseUrl + encodeURIComponent(reqItem.id) + '/export?mimeType=' + encodeURIComponent(exp.exportMime),
         fallbackUrl: getDirectDownloadUrl_(reqItem.id, mime)
       });
-    } else if (mime.indexOf('application/vnd.google-apps.') === 0 || size > 28 * 1024 * 1024) {
+    } else if (mime.indexOf('application/vnd.google-apps.') === 0) {
       results.push({
         id: reqItem.id,
         mode: 'url',
         fileName: rawName,
         downloadUrl: session.isAdmin ? getDirectDownloadUrl_(reqItem.id, mime) : '',
-        tooLarge: size > 28 * 1024 * 1024,
+        tooLarge: false,
         size: size
+      });
+    } else if (size > 15 * 1024 * 1024) {
+      results.push({
+        id: reqItem.id,
+        mode: 'chunked',
+        fileId: reqItem.id,
+        fileName: rawName,
+        mimeType: mime || 'application/octet-stream',
+        size: size,
+        chunkSize: 8 * 1024 * 1024
       });
     } else {
       downloadJobs.push({
