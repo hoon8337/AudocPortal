@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.6.6</title>
+  <title>오독포탈 · AuDoc Portal v6.6.7</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -623,6 +623,231 @@
     }
     .review-info-box strong { color: #78350f; }
 
+    /* ================= WINDOWS EXPLORER ALT+P LEFT PREVIEW PANE (v6.6.7) ================= */
+    .left-preview-pane {
+      display: none;
+      width: 460px;
+      min-width: 300px;
+      max-width: 780px;
+      flex-shrink: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+      flex-direction: column;
+      height: calc(100vh - 158px);
+      min-height: 440px;
+      position: sticky;
+      top: 76px;
+      overflow: hidden;
+    }
+    .left-preview-pane.open {
+      display: flex;
+    }
+    .lp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 13px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+      flex-shrink: 0;
+    }
+    .lp-head-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .lp-kbd {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--brand-700);
+      background: var(--brand-50);
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 1px 6px;
+      flex-shrink: 0;
+    }
+    .lp-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .lp-meta-bar {
+      font-size: 12px;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 7px 13px;
+      border-bottom: 1px solid #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+    .lp-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      position: relative;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+    }
+    .lp-empty {
+      margin: auto;
+      text-align: center;
+      padding: 28px 20px;
+      color: var(--muted);
+    }
+    .lp-img-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      overflow: auto;
+      padding: 10px;
+      position: relative;
+    }
+    .lp-img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 6px;
+      transition: transform 0.16s ease;
+      cursor: zoom-in;
+    }
+    .lp-img-wrap img.zoomed {
+      max-width: none;
+      max-height: none;
+      cursor: zoom-out;
+    }
+    .lp-img-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 11.5px;
+      flex-shrink: 0;
+    }
+    .lp-img-toolbar button {
+      background: #334155;
+      color: #fff;
+      border: 1px solid #475569;
+      border-radius: 7px;
+      padding: 3px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lp-img-toolbar button:hover { background: #475569; }
+    .lp-iframe {
+      width: 100%;
+      height: 100%;
+      min-height: 400px;
+      border: none;
+      background: #fff;
+      flex: 1;
+    }
+    .lp-text-view {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', ui-monospace, monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #1e293b;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #fff;
+      flex: 1;
+    }
+    .lp-hwpx-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      background: #f1f5f9;
+      min-height: 100%;
+    }
+    .lp-hwpx-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .lp-hwpx-card-hd {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1e3a8a;
+      background: #eff6ff;
+      padding: 7px 12px;
+      border-bottom: 1px solid #dbeafe;
+    }
+    .lp-hwpx-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+    }
+    .lp-resizer {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 8px;
+      height: 100%;
+      cursor: col-resize;
+      z-index: 10;
+      background: transparent;
+      transition: background 0.15s;
+    }
+    .lp-resizer:hover, .lp-resizer.dragging {
+      background: rgba(37, 99, 235, 0.28);
+    }
+    .lp-resizer::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      right: 2px;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 44px;
+      border-radius: 3px;
+      background: #cbd5e1;
+    }
+    .lp-resizer:hover::after, .lp-resizer.dragging::after {
+      background: #2563eb;
+    }
+    #btnPreviewPaneToggle.active {
+      background: var(--brand-600);
+      color: #fff;
+      border-color: var(--brand-600);
+    }
+    @media (max-width: 900px) {
+      .left-preview-pane.open {
+        position: fixed;
+        inset: 64px 10px 14px 10px;
+        width: auto !important;
+        max-width: none;
+        height: auto;
+        z-index: 95;
+      }
+      .lp-resizer { display: none; }
+    }
+
     /* ================= WINDOWS EXPLORER LEFT FOLDER TREE ================= */
     .explorer-split {
       display: flex; align-items: flex-start; gap: 14px;
@@ -924,7 +1149,7 @@
       .brand-sub-en { display: none; }
     }
 
-    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.6) ================= */
+    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.7) ================= */
     .dl-mgr-wrap {
       position: relative;
       display: inline-flex;
@@ -1191,7 +1416,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.6</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.7</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1233,7 +1458,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.6 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.6</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.7 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.7</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1302,6 +1527,7 @@
               <button class="btn btn-sm" style="border:none;background:transparent;" onclick="handleSearch()">🔍</button>
             </div>
             <button id="btnTreeToggle" class="btn btn-sm" title="윈도우 탐색기 폴더 트리 열기/닫기" onclick="toggleFolderTree()">🌳 폴더 트리</button>
+            <button id="btnPreviewPaneToggle" class="btn btn-sm" title="좌측 넓은 미리보기 창 열기/닫기 (Alt+P)" onclick="togglePreviewPane()">👁️ 미리보기</button>
             <button id="btnViewToggle" class="btn btn-sm" onclick="toggleViewMode()">⊞ 그리드</button>
             <button id="btnSelectMode" class="btn btn-sm" onclick="toggleSelectMode()">☑ 선택</button>
             <button id="btnReviewSubmit" class="btn btn-review btn-sm" style="display:none;" title="선택한 점검 폴더에 검토완료 접미사 부여" onclick="handleReviewSubmitClick()">✅ 검토완료 제출</button>
@@ -1324,6 +1550,8 @@
           <span><span class="kbd">Ctrl+C/X/V</span> 복사·이동</span>
           <span><span class="kbd">F2</span> 이름변경</span>
           <span><span class="kbd">Del</span> 삭제</span>
+          <span><span class="kbd">Alt+P</span> 미리보기 창</span>
+          <span><span class="kbd">↑</span>/<span class="kbd">↓</span> 항목 탐색</span>
         </div>
       </div>
 
@@ -1348,6 +1576,27 @@
           </div>
           <div class="tree-tip">💡 파일·폴더를 끌어다 원하는 폴더에 놓으면 바로 이동됩니다</div>
           <div id="folderTreeBody" class="tree-body"></div>
+        </aside>
+        <aside id="leftPreviewPane" class="left-preview-pane">
+          <div class="lp-head">
+            <div class="lp-head-title" id="lpHeadTitle">👁️ 미리보기 <span class="lp-kbd">Alt+P</span></div>
+            <div class="lp-head-actions">
+              <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="전체 화면 팝업으로 보기" onclick="openCurrentPreviewInModal()">⛶</button>
+              <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="이 파일 다운로드" onclick="downloadCurrentPreviewItem()">⬇️</button>
+              <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="미리보기 닫기 (Alt+P)" onclick="togglePreviewPane(false)">✕</button>
+            </div>
+          </div>
+          <div id="lpMetaBar" class="lp-meta-bar">파일을 클릭하거나 ↑/↓ 키로 선택하면 여기에 크게 표시됩니다.</div>
+          <div id="lpBody" class="lp-body">
+            <div class="lp-empty">
+              <div style="font-size:38px;margin-bottom:8px;">👁️</div>
+              <div style="font-weight:800;color:#334155;">좌측 미리보기 창</div>
+              <div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.55;">
+                사진 · PDF · 텍스트 · 동영상 · HWPX 문서를<br>클릭하면 바로 크게 확인할 수 있습니다.<br>오른쪽 경계선을 끌어 폭을 넓게 조절하세요.
+              </div>
+            </div>
+          </div>
+          <div id="lpResizer" class="lp-resizer" title="좌우로 드래그하여 미리보기 폭 조절"></div>
         </aside>
         <div class="explorer-main-col">
           <div id="explorerStage" class="explorer-stage"></div>
@@ -1967,28 +2216,82 @@
         folders: STATE.folders.slice(),
         files: STATE.files.slice(),
         allItems: STATE.allItems.slice(),
+        treeChildren: {},
+        removedNodes: {},
       };
+      Object.keys(STATE.treeNodes || {}).forEach(function (nid) {
+        const node = STATE.treeNodes[nid];
+        if (!node) return;
+        if (idSet.has(nid)) {
+          snapshot.removedNodes[nid] = node;
+        } else if (Array.isArray(node.children)) {
+          snapshot.treeChildren[nid] = node.children.slice();
+        }
+      });
+
       STATE.folders = STATE.folders.filter(function (f) { return !idSet.has(f.id); });
       STATE.files = STATE.files.filter(function (f) { return !idSet.has(f.id); });
       STATE.allItems = STATE.folders.concat(STATE.files);
-      document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
-      // 현재 폴더 캐시도 즉시 최신화
-      const ck = getCacheKey(STATE.rootKey, STATE.currentFolderId);
-      if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
-        STATE.folderCache[ck].data = Object.assign({}, STATE.folderCache[ck].data, {
-          folders: STATE.folders.slice(),
-          files: STATE.files.slice(),
-        });
-        STATE.folderCache[ck].ts = Date.now();
+      const countEl = document.getElementById('itemCountChip');
+      if (countEl) countEl.textContent = STATE.allItems.length + '개';
+
+      // 좌측 폴더 트리에서도 삭제·이동된 폴더를 즉시 제거
+      Object.keys(STATE.treeNodes || {}).forEach(function (nid) {
+        const node = STATE.treeNodes[nid];
+        if (!node) return;
+        if (idSet.has(nid)) {
+          delete STATE.treeNodes[nid];
+          if (STATE.treeExpanded && STATE.treeExpanded.delete) STATE.treeExpanded.delete(nid);
+        } else if (Array.isArray(node.children)) {
+          node.children = node.children.filter(function (cid) { return !idSet.has(cid); });
+        }
+      });
+
+      // 현재 폴더 및 루트·삭제 폴더 캐시도 즉시 최신화
+      const curKeys = [getCacheKey(STATE.rootKey, STATE.currentFolderId)];
+      const rootInfo = STATE.user && STATE.user.roots && STATE.user.roots[STATE.rootKey];
+      if (rootInfo && rootInfo.folderId === STATE.currentFolderId) {
+        curKeys.push(getCacheKey(STATE.rootKey, ''));
       }
+      curKeys.forEach(function (ck) {
+        if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
+          STATE.folderCache[ck].data = Object.assign({}, STATE.folderCache[ck].data, {
+            folders: STATE.folders.slice(),
+            files: STATE.files.slice(),
+          });
+          STATE.folderCache[ck].ts = Date.now();
+        }
+      });
+      itemIds.forEach(function (rid) {
+        delete STATE.folderCache[getCacheKey(STATE.rootKey, rid)];
+      });
+
+      // 미리보기 창에 열려 있던 항목이 삭제된 경우 즉시 초기화
+      if (typeof LEFT_PREVIEW_ITEM !== 'undefined' && LEFT_PREVIEW_ITEM && idSet.has(LEFT_PREVIEW_ITEM.id)) {
+        LEFT_PREVIEW_ITEM = null;
+        const lpMeta = document.getElementById('lpMetaBar');
+        const lpBody = document.getElementById('lpBody');
+        if (lpMeta) lpMeta.textContent = '선택된 항목이 삭제되었습니다.';
+        if (lpBody) lpBody.innerHTML = '<div class="lp-empty"><div style="font-size:34px;margin-bottom:8px;">🗑️</div><div style="font-weight:700;color:#64748b;">항목이 삭제되었습니다.</div></div>';
+      }
+
       clearSelection();
       renderExplorer();
+      if (typeof renderFolderTree === 'function') renderFolderTree();
+
       return function rollback() {
         STATE.folders = snapshot.folders;
         STATE.files = snapshot.files;
         STATE.allItems = snapshot.allItems;
-        document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+        Object.keys(snapshot.removedNodes).forEach(function (nid) {
+          STATE.treeNodes[nid] = snapshot.removedNodes[nid];
+        });
+        Object.keys(snapshot.treeChildren).forEach(function (nid) {
+          if (STATE.treeNodes[nid]) STATE.treeNodes[nid].children = snapshot.treeChildren[nid];
+        });
+        if (countEl) countEl.textContent = STATE.allItems.length + '개';
         renderExplorer();
+        if (typeof renderFolderTree === 'function') renderFolderTree();
       };
     }
 
@@ -2533,6 +2836,7 @@
       STATE.lastClickedIndex = idx;
       renderExplorer();
       updateBatchDock();
+      if (LEFT_PREVIEW_OPEN) updateLeftPreviewPane(item);
     }
 
     function onItemDblClick(e, idx) {
@@ -2705,7 +3009,7 @@
       }
     }
 
-    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.6) ================= */
+    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.7) ================= */
     const DOWNLOAD_HISTORY = [];
     let DL_SEQ = 1;
 
@@ -2842,7 +3146,7 @@
           }
         } catch (e) {}
       }
-      showToast('💡 파일은 Windows 기본 "다운로드(Downloads)" 폴더에 저장됩니다. (PC 앱 v6.6.6 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
+      showToast('💡 파일은 Windows 기본 "다운로드(Downloads)" 폴더에 저장됩니다. (PC 앱 v6.6.6 이상 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
     }
 
     async function openDownloadItemNative(dlId) {
@@ -2866,7 +3170,7 @@
         showToast('⏳ 아직 다운로드가 진행 중입니다 (' + (rec.pct || 0) + '%)');
         return;
       }
-      // 1) 신버전 PC 앱(v6.6.6+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
+      // 1) 신버전 PC 앱(v6.6.7+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
       if (isHybridPcApp() && typeof window.pywebview.api.reveal_in_explorer === 'function') {
         try {
           const target = rec.savedPath || rec.folderPath || '';
@@ -2879,7 +3183,7 @@
       }
       // 2) 구버전 PC 앱(v6.6.3 등) 안내 (재다운로드/탐색기 복사 트리거 방지)
       if (isHybridPcApp()) {
-        showToast('📁 파일은 "내 PC > 다운로드(Downloads)" 폴더에 저장되었습니다. (PC 앱 v6.6.6 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
+        showToast('📁 파일은 "내 PC > 다운로드(Downloads)" 폴더에 저장되었습니다. (PC 앱 v6.6.6 이상 업데이트 시 클릭으로 탐색기 자동 열기 지원)');
         return;
       }
       // 3) 일반 웹 브라우저 안내
@@ -2898,7 +3202,7 @@
         item: item
       });
 
-      // 1순위: PC 앱(v6.6.6+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
+      // 1순위: PC 앱(v6.6.7+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
       if (isHybridPcApp() && typeof window.pywebview.api.download_file_to_downloads === 'function') {
         try {
           const res = await window.pywebview.api.download_file_to_downloads(
@@ -3107,7 +3411,7 @@
         return;
       }
 
-      // 1순위: PC 앱(v6.6.6+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
+      // 1순위: PC 앱(v6.6.7+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
       if (isHybridPcApp() && typeof window.pywebview.api.download_files_to_downloads === 'function') {
         const totalBytes = files.reduce(function (acc, f) { return acc + Number(f.size || 0); }, 0);
         const label = files[0].name + ' 외 ' + (files.length - 1) + '건';
@@ -5023,6 +5327,364 @@
       }
     });
 
+    /* ================= WINDOWS EXPLORER ALT+P LEFT PREVIEW PANE (v6.6.7) ================= */
+    let LEFT_PREVIEW_OPEN = false;
+    let LEFT_PREVIEW_ITEM = null;
+    let LEFT_PREVIEW_REQ_SEQ = 0;
+    let LEFT_PREVIEW_ROTATE = 0;
+    const LEFT_PREVIEW_CACHE = new Map();
+    const LEFT_PREVIEW_CACHE_MAX = 12;
+
+    function getSavedPreviewWidth() {
+      try {
+        const w = Number(localStorage.getItem('audoc_lp_width') || 0);
+        if (w >= 300 && w <= 780) return w;
+      } catch (_) {}
+      return Math.min(520, Math.max(400, Math.round(window.innerWidth * 0.36)));
+    }
+
+    function applyPreviewPaneWidth(w) {
+      const pane = document.getElementById('leftPreviewPane');
+      if (!pane) return;
+      const clamped = Math.max(300, Math.min(780, Math.round(w)));
+      pane.style.width = clamped + 'px';
+      try { localStorage.setItem('audoc_lp_width', String(clamped)); } catch (_) {}
+    }
+
+    function togglePreviewPane(forceState) {
+      const pane = document.getElementById('leftPreviewPane');
+      const btn = document.getElementById('btnPreviewPaneToggle');
+      if (!pane) return;
+      const next = (typeof forceState === 'boolean') ? forceState : !LEFT_PREVIEW_OPEN;
+      LEFT_PREVIEW_OPEN = next;
+      pane.classList.toggle('open', next);
+      if (btn) btn.classList.toggle('active', next);
+      if (next) {
+        applyPreviewPaneWidth(getSavedPreviewWidth());
+        // 화면 폭이 좁으면 폴더 트리를 자동으로 접어 미리보기 공간을 넓게 확보
+        if (window.innerWidth < 1340) {
+          const tree = document.getElementById('treeSidebar');
+          if (tree && !tree.classList.contains('collapsed') && typeof toggleFolderTree === 'function') {
+            toggleFolderTree(false);
+          }
+        }
+        const selected = getSelectedItems();
+        if (selected.length > 0) {
+          updateLeftPreviewPane(selected[0]);
+        } else if (LEFT_PREVIEW_ITEM) {
+          updateLeftPreviewPane(LEFT_PREVIEW_ITEM);
+        }
+        showToast('👁️ 미리보기 창이 열렸습니다 (Alt+P로 열기/닫기 · 경계선 드래그로 폭 조절)');
+      } else {
+        showToast('미리보기 창을 닫았습니다 (Alt+P로 다시 열기)');
+      }
+    }
+
+    function openCurrentPreviewInModal() {
+      if (!LEFT_PREVIEW_ITEM || LEFT_PREVIEW_ITEM.isFolder) {
+        showToast('미리보기 중인 파일이 없습니다.');
+        return;
+      }
+      openPreview(LEFT_PREVIEW_ITEM);
+    }
+
+    function downloadCurrentPreviewItem() {
+      if (!LEFT_PREVIEW_ITEM || LEFT_PREVIEW_ITEM.isFolder) {
+        showToast('다운로드할 파일이 선택되지 않았습니다.');
+        return;
+      }
+      triggerDirectDownload(LEFT_PREVIEW_ITEM);
+    }
+
+    function putLeftPreviewCache(id, entry) {
+      if (LEFT_PREVIEW_CACHE.has(id)) {
+        LEFT_PREVIEW_CACHE.delete(id);
+      }
+      LEFT_PREVIEW_CACHE.set(id, entry);
+      if (LEFT_PREVIEW_CACHE.size > LEFT_PREVIEW_CACHE_MAX) {
+        const oldestKey = LEFT_PREVIEW_CACHE.keys().next().value;
+        const oldVal = LEFT_PREVIEW_CACHE.get(oldestKey);
+        if (oldVal) {
+          try { if (oldVal.blobUrl) URL.revokeObjectURL(oldVal.blobUrl); } catch (_) {}
+          try { if (oldVal.hwpxImgUrl) URL.revokeObjectURL(oldVal.hwpxImgUrl); } catch (_) {}
+        }
+        LEFT_PREVIEW_CACHE.delete(oldestKey);
+      }
+    }
+
+    function getFileExtLower_(name) {
+      const s = String(name || '').toLowerCase();
+      const idx = s.lastIndexOf('.');
+      return idx >= 0 ? s.slice(idx + 1) : '';
+    }
+
+    function rotateLeftPreviewImg() {
+      LEFT_PREVIEW_ROTATE = (LEFT_PREVIEW_ROTATE + 90) % 360;
+      const img = document.getElementById('lpPreviewImg');
+      if (img) img.style.transform = 'rotate(' + LEFT_PREVIEW_ROTATE + 'deg)';
+    }
+
+    function toggleZoomLeftPreviewImg() {
+      const img = document.getElementById('lpPreviewImg');
+      if (!img) return;
+      img.classList.toggle('zoomed');
+    }
+
+    function renderLeftPreviewImage(blobUrl, item) {
+      const body = document.getElementById('lpBody');
+      LEFT_PREVIEW_ROTATE = 0;
+      body.innerHTML =
+        '<div class="lp-img-toolbar">' +
+          '<span>클릭: 확대/맞춤</span>' +
+          '<div style="display:flex;gap:5px;">' +
+            '<button onclick="rotateLeftPreviewImg()">↻ 회전</button>' +
+            '<button onclick="toggleZoomLeftPreviewImg()">🔍 확대/맞춤</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="lp-img-wrap">' +
+          '<img id="lpPreviewImg" src="' + blobUrl + '" alt="' + escapeHtml(item.name) + '" onclick="toggleZoomLeftPreviewImg()" />' +
+        '</div>';
+    }
+
+    function renderLeftPreviewHwpx(hwpxImgUrl, hwpxText, item) {
+      const body = document.getElementById('lpBody');
+      let inner = '<div class="lp-hwpx-wrap">';
+      if (hwpxImgUrl) {
+        inner +=
+          '<div class="lp-hwpx-card">' +
+            '<div class="lp-hwpx-card-hd">📄 HWPX 문서 첫 페이지 미리보기</div>' +
+            '<img class="lp-hwpx-img" src="' + hwpxImgUrl + '" alt="HWPX 미리보기" />' +
+          '</div>';
+      }
+      if (hwpxText) {
+        inner +=
+          '<div class="lp-hwpx-card">' +
+            '<div class="lp-hwpx-card-hd">📝 본문 텍스트 미리보기</div>' +
+            '<pre class="lp-text-view">' + escapeHtml(hwpxText) + '</pre>' +
+          '</div>';
+      }
+      if (!hwpxImgUrl && !hwpxText) {
+        inner +=
+          '<div class="lp-empty">' +
+            '<div style="font-size:36px;margin-bottom:8px;">📄</div>' +
+            '<div style="font-weight:800;color:#334155;">' + escapeHtml(item.name) + '</div>' +
+            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">내장 미리보기 정보가 없는 HWPX 파일입니다.<br>다운로드하여 한글에서 열어 주세요.</div>' +
+            '<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드</button>' +
+          '</div>';
+      }
+      inner += '</div>';
+      body.innerHTML = inner;
+    }
+
+    async function extractHwpxPreviewFromBlob_(blob) {
+      const JSZipCtor = await loadJsZipIfNeeded();
+      const zip = await JSZipCtor.loadAsync(blob);
+      let imgUrl = '';
+      let txt = '';
+      const imgCandidates = ['Preview/PrvImage.png', 'Preview/PrvImage.gif', 'Preview/PrvImage.jpg', 'Preview/PrvImage.jpeg'];
+      for (let i = 0; i < imgCandidates.length; i++) {
+        const f = zip.file(imgCandidates[i]);
+        if (f) {
+          const ab = await f.async('arraybuffer');
+          const mime = imgCandidates[i].endsWith('.png') ? 'image/png' : (imgCandidates[i].endsWith('.gif') ? 'image/gif' : 'image/jpeg');
+          imgUrl = URL.createObjectURL(new Blob([ab], { type: mime }));
+          break;
+        }
+      }
+      const txtFile = zip.file('Preview/PrvText.txt');
+      if (txtFile) {
+        const raw = await txtFile.async('string');
+        txt = String(raw || '').trim().slice(0, 12000);
+      } else {
+        const sec0 = zip.file('Contents/section0.xml');
+        if (sec0) {
+          const xml = await sec0.async('string');
+          const stripped = xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          txt = stripped.slice(0, 6000);
+        }
+      }
+      return { hwpxImgUrl: imgUrl, hwpxText: txt };
+    }
+
+    async function updateLeftPreviewPane(item) {
+      if (!LEFT_PREVIEW_OPEN || !item) return;
+      LEFT_PREVIEW_ITEM = item;
+      const reqSeq = ++LEFT_PREVIEW_REQ_SEQ;
+      const titleEl = document.getElementById('lpHeadTitle');
+      const metaEl = document.getElementById('lpMetaBar');
+      const body = document.getElementById('lpBody');
+      if (!body) return;
+
+      if (titleEl) {
+        titleEl.innerHTML = '👁️ ' + escapeHtml(item.name) + ' <span class="lp-kbd">Alt+P</span>';
+      }
+
+      if (item.isFolder) {
+        if (metaEl) metaEl.textContent = '폴더 · ' + (item.modifiedTime ? formatDate(item.modifiedTime) : '');
+        body.innerHTML =
+          '<div class="lp-empty">' +
+            '<div style="font-size:46px;margin-bottom:10px;">📁</div>' +
+            '<div style="font-weight:800;font-size:15px;color:#0f172a;">' + escapeHtml(item.name) + '</div>' +
+            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">더블클릭하면 폴더 안으로 이동합니다.</div>' +
+          '</div>';
+        return;
+      }
+
+      const ext = getFileExtLower_(item.name);
+      const szText = item.size ? formatBytes(item.size) : '';
+      const dtText = item.modifiedTime ? formatDate(item.modifiedTime) : '';
+      if (metaEl) {
+        metaEl.textContent = [ext ? ext.toUpperCase() : 'FILE', szText, dtText].filter(Boolean).join(' · ');
+      }
+
+      const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('image/') === 0;
+      const isPdf = ext === 'pdf' || item.mimeType === 'application/pdf';
+      const isVideo = ['mp4', 'webm', 'mov', 'm4v'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('video/') === 0;
+      const isAudio = ['mp3', 'wav', 'm4a', 'ogg'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('audio/') === 0;
+      const isText = ['txt', 'csv', 'json', 'md', 'log', 'xml', 'ini', 'py', 'js', 'css', 'html', 'htm', 'bat', 'yml', 'yaml'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('text/') === 0;
+      const isHwpx = ext === 'hwpx';
+
+      // 캐시 히트 시 0ms 즉시 표시
+      const cached = LEFT_PREVIEW_CACHE.get(item.id);
+      if (cached) {
+        if (cached.kind === 'image') { renderLeftPreviewImage(cached.blobUrl, item); return; }
+        if (cached.kind === 'pdf') { body.innerHTML = '<iframe class="lp-iframe" src="' + cached.blobUrl + '#toolbar=1&navpanes=0&view=FitH"></iframe>'; return; }
+        if (cached.kind === 'video') { body.innerHTML = '<div class="lp-img-wrap"><video controls style="max-width:100%;max-height:100%;" src="' + cached.blobUrl + '"></video></div>'; return; }
+        if (cached.kind === 'audio') { body.innerHTML = '<div class="lp-empty"><div style="font-size:40px;margin-bottom:12px;">🎵</div><audio controls src="' + cached.blobUrl + '" style="width:100%;"></audio></div>'; return; }
+        if (cached.kind === 'text') { body.innerHTML = '<pre class="lp-text-view">' + escapeHtml(cached.text) + '</pre>'; return; }
+        if (cached.kind === 'hwpx') { renderLeftPreviewHwpx(cached.hwpxImgUrl, cached.hwpxText, item); return; }
+      }
+
+      // 지원하지 않는 바이너리 형식은 드라이브 previewUrl이 있으면 iframe, 없으면 안내 카드
+      if (!isImage && !isPdf && !isVideo && !isAudio && !isText && !isHwpx) {
+        if (item.previewUrl) {
+          body.innerHTML = '<iframe class="lp-iframe" src="' + escapeHtml(item.previewUrl) + '"></iframe>';
+          return;
+        }
+        body.innerHTML =
+          '<div class="lp-empty">' +
+            '<div style="font-size:44px;margin-bottom:10px;">📄</div>' +
+            '<div style="font-weight:800;font-size:14px;color:#0f172a;word-break:break-all;">' + escapeHtml(item.name) + '</div>' +
+            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.55;">' +
+              (ext === 'hwp'
+                ? '구형 .hwp 파일은 브라우저 직접 미리보기를 지원하지 않습니다.<br>(신형 .hwpx 및 PDF·사진은 즉시 미리보기 지원)'
+                : '이 파일 형식은 브라우저 직접 미리보기를 지원하지 않습니다.') +
+            '</div>' +
+            '<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드하여 열기</button>' +
+          '</div>';
+        return;
+      }
+
+      // 대용량 동영상/파일(35MB 초과)은 자동 수신 방지하고 버튼 제공
+      if (Number(item.size || 0) > 35 * 1024 * 1024) {
+        body.innerHTML =
+          '<div class="lp-empty">' +
+            '<div style="font-size:40px;margin-bottom:8px;">📦</div>' +
+            '<div style="font-weight:800;color:#0f172a;">' + escapeHtml(item.name) + '</div>' +
+            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">35MB 초과 대용량 파일(' + szText + ')입니다.<br>다운로드 후 PC에서 여는 것을 권장합니다.</div>' +
+            '<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드</button>' +
+          '</div>';
+        return;
+      }
+
+      body.innerHTML =
+        '<div class="lp-empty">' +
+          '<div class="spinner" style="margin:0 auto 12px;"></div>' +
+          '<div style="font-weight:700;color:#334155;">미리보기 불러오는 중...</div>' +
+          '<div id="lpLoadPct" style="font-size:12px;color:#64748b;margin-top:4px;">' + escapeHtml(item.name) + '</div>' +
+        '</div>';
+
+      try {
+        const res = await fetchFileBlobViaGasProxy(item, function (pct) {
+          if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
+          const pctEl = document.getElementById('lpLoadPct');
+          if (pctEl) pctEl.textContent = item.name + ' (' + pct + '%)';
+        });
+        if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
+        if (!res || !res.blob) {
+          if (res && res.directUrl) {
+            body.innerHTML = '<iframe class="lp-iframe" src="' + escapeHtml(res.directUrl) + '"></iframe>';
+            return;
+          }
+          throw new Error('미리보기 데이터를 불러올 수 없습니다.');
+        }
+
+        if (isImage) {
+          const url = URL.createObjectURL(res.blob);
+          putLeftPreviewCache(item.id, { kind: 'image', blobUrl: url });
+          renderLeftPreviewImage(url, item);
+        } else if (isPdf) {
+          const pdfBlob = new Blob([res.blob], { type: 'application/pdf' });
+          const url = URL.createObjectURL(pdfBlob);
+          putLeftPreviewCache(item.id, { kind: 'pdf', blobUrl: url });
+          body.innerHTML = '<iframe class="lp-iframe" src="' + url + '#toolbar=1&navpanes=0&view=FitH"></iframe>';
+        } else if (isVideo) {
+          const url = URL.createObjectURL(res.blob);
+          putLeftPreviewCache(item.id, { kind: 'video', blobUrl: url });
+          body.innerHTML = '<div class="lp-img-wrap"><video controls style="max-width:100%;max-height:100%;" src="' + url + '"></video></div>';
+        } else if (isAudio) {
+          const url = URL.createObjectURL(res.blob);
+          putLeftPreviewCache(item.id, { kind: 'audio', blobUrl: url });
+          body.innerHTML = '<div class="lp-empty"><div style="font-size:40px;margin-bottom:12px;">🎵</div><audio controls src="' + url + '" style="width:100%;"></audio></div>';
+        } else if (isText) {
+          const txt = (await res.blob.text()).slice(0, 300000);
+          putLeftPreviewCache(item.id, { kind: 'text', text: txt });
+          body.innerHTML = '<pre class="lp-text-view">' + escapeHtml(txt) + '</pre>';
+        } else if (isHwpx) {
+          const parsed = await extractHwpxPreviewFromBlob_(res.blob);
+          if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
+          putLeftPreviewCache(item.id, { kind: 'hwpx', hwpxImgUrl: parsed.hwpxImgUrl, hwpxText: parsed.hwpxText });
+          renderLeftPreviewHwpx(parsed.hwpxImgUrl, parsed.hwpxText, item);
+        }
+      } catch (err) {
+        if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
+        body.innerHTML =
+          '<div class="lp-empty">' +
+            '<div style="font-size:34px;margin-bottom:8px;">⚠️</div>' +
+            '<div style="font-weight:700;color:#dc2626;">미리보기 로드 실패</div>' +
+            '<div style="font-size:12px;color:#64748b;margin-top:4px;">' + escapeHtml(err.message || String(err)) + '</div>' +
+            '<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드</button>' +
+          '</div>';
+      }
+    }
+
+    // 좌측 미리보기 창 우측 경계선 드래그 리사이즈
+    (function initLeftPreviewResizer() {
+      const resizer = document.getElementById('lpResizer');
+      const pane = document.getElementById('leftPreviewPane');
+      if (!resizer || !pane) return;
+      let startX = 0;
+      let startW = 0;
+      let dragging = false;
+
+      resizer.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        dragging = true;
+        startX = e.clientX;
+        startW = pane.getBoundingClientRect().width;
+        resizer.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'col-resize';
+        const ifr = pane.querySelector('iframe');
+        if (ifr) ifr.style.pointerEvents = 'none';
+      });
+
+      document.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        applyPreviewPaneWidth(startW + (e.clientX - startX));
+      });
+
+      document.addEventListener('mouseup', function () {
+        if (!dragging) return;
+        dragging = false;
+        resizer.classList.remove('dragging');
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        const ifr = pane.querySelector('iframe');
+        if (ifr) ifr.style.pointerEvents = '';
+      });
+    })();
+
     /* ================= KEYBOARD SHORTCUTS (PC EXPLORER) ================= */
     document.addEventListener('keydown', function (e) {
       if (!STATE.user) return;
@@ -5031,6 +5693,34 @@
       if (document.querySelector('.modal-backdrop.open')) {
         if (e.key === 'Escape') {
           document.querySelectorAll('.modal-backdrop.open').forEach(function (m) { closeModal(m.id); });
+        }
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'p' || e.key === 'P' || e.code === 'KeyP')) {
+        e.preventDefault();
+        togglePreviewPane();
+        return;
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey && STATE.allItems.length > 0) {
+        e.preventDefault();
+        const dir = e.key === 'ArrowDown' ? 1 : -1;
+        let nextIdx = STATE.lastClickedIndex;
+        if (nextIdx < 0 || nextIdx >= STATE.allItems.length) {
+          nextIdx = dir > 0 ? 0 : (STATE.allItems.length - 1);
+        } else {
+          nextIdx = Math.max(0, Math.min(STATE.allItems.length - 1, nextIdx + dir));
+        }
+        const nextItem = STATE.allItems[nextIdx];
+        if (nextItem) {
+          STATE.selectedIds.clear();
+          STATE.selectedIds.add(nextItem.id);
+          STATE.lastClickedIndex = nextIdx;
+          renderExplorer();
+          updateBatchDock();
+          if (LEFT_PREVIEW_OPEN) updateLeftPreviewPane(nextItem);
+          const selEl = document.querySelector('#explorerStage .file-row.selected, #explorerStage .grid-card.selected');
+          if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
         }
         return;
       }
@@ -5151,7 +5841,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.6.6';
+      const APP_VERSION = '6.6.7';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
