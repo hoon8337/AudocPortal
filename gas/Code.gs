@@ -145,6 +145,12 @@ function doPost(e) {
       case 'camproUploadChunk':
         result = camproUploadChunk(body.sessionToken, body.uploadId, body.offset, body.totalSize, body.base64Chunk);
         break;
+      case 'checkCamproUpdate':
+        result = checkCamproUpdate(body.currentVersion, body.builtinVersion);
+        break;
+      case 'getCamproOtaPackage':
+        result = getCamproOtaPackage(body.version);
+        break;
       case 'listItemsForDownload':
         result = listItemsForDownload(body.sessionToken, body.items);
         break;
@@ -274,9 +280,7 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
   const rawCompanyName = accountRecord ? accountRecord.companyName : (isAdmin ? '관리자(전체)' : '');
   const companyName = String(rawCompanyName || '').replace(/\.lnk$/i, '').trim();
   const authMeta = readAuthMetaPortal_();
-  const userScope = (!isAdmin && authMeta && authMeta.userAccessScopes && authMeta.userAccessScopes[email])
-    ? authMeta.userAccessScopes[email]
-    : null;
+  const userScope = getEffectivePortalUserScope_(authMeta, email, isAdmin);
   const roots = resolveUserRoots_(companyName, isAdmin, userScope);
   let csvUpdatedMs = 0;
   try {
@@ -631,10 +635,17 @@ function requireSession_(sessionToken) {
 
   if (!session) throw new Error('세션이 만료되었습니다. 다시 로그인해 주세요.');
 
-  // password.csv가 수정되었거나 정책 버전이 갱신되었으면 기존 세션을 즉시 재검증 (정지/삭제 즉시 차단, 주기업 변경 즉시 반영)
+  // password.csv 또는 audoc_auth_meta.json이 수정되었거나 정책 버전이 갱신되었으면 기존 세션을 즉시 재검증
   try {
     const csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
-    if (restoredFromPersistent || session.authPolicyVersion !== 'v6.4' || !session.csvUpdatedMs || session.csvUpdatedMs !== csvUpdatedMs || !session.roots) {
+    const metaUpdatedMs = getAuthMetaUpdatedMs_();
+    const needRefresh = restoredFromPersistent
+      || session.authPolicyVersion !== 'v6.5.2'
+      || !session.csvUpdatedMs
+      || session.csvUpdatedMs !== csvUpdatedMs
+      || session.metaUpdatedMs !== metaUpdatedMs
+      || !session.roots;
+    if (needRefresh) {
       const accountsMap = loadAllowedAccountsFromCsv_();
       const accountRecord = accountsMap[session.email];
       if (!session.isAdmin && !accountRecord) {
@@ -649,18 +660,15 @@ function requireSession_(sessionToken) {
       }
       const rawCompany = accountRecord ? accountRecord.companyName : (session.isAdmin ? '관리자(전체)' : '');
       const latestCompany = String(rawCompany || '').replace(/\.lnk$/i, '').trim();
-      if (restoredFromPersistent || latestCompany !== session.companyName || !session.csvUpdatedMs || !session.roots) {
-        session.companyName = latestCompany;
-        const latestAuthMeta = readAuthMetaPortal_();
-  const latestScope = (!session.isAdmin && latestAuthMeta && latestAuthMeta.userAccessScopes && latestAuthMeta.userAccessScopes[session.email])
-    ? latestAuthMeta.userAccessScopes[session.email]
-    : null;
-  session.userScope = latestScope;
-  session.fileFilter = latestScope ? { allowedExts: latestScope.allowedExts || [], nameKeywords: latestScope.nameKeywords || [] } : null;
-  session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
-      }
+      session.companyName = latestCompany;
+      const latestAuthMeta = readAuthMetaPortal_();
+      const latestScope = getEffectivePortalUserScope_(latestAuthMeta, session.email, session.isAdmin);
+      session.userScope = latestScope;
+      session.fileFilter = latestScope ? { allowedExts: latestScope.allowedExts || [], nameKeywords: latestScope.nameKeywords || [] } : null;
+      session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
       session.csvUpdatedMs = csvUpdatedMs;
-      session.authPolicyVersion = 'v6.4';
+      session.metaUpdatedMs = metaUpdatedMs;
+      session.authPolicyVersion = 'v6.5.2';
       cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
       if (session.keepLoggedIn) savePersistentSession_(sessionToken, session);
     }
@@ -1128,8 +1136,8 @@ function listFolder(sessionToken, rootKey, folderId) {
     }
   }
 
-  if (root && Array.isArray(root.allowedSubFolderIds) && root.allowedSubFolderIds.length > 0 && targetId === root.folderId) {
-    folders = folders.filter(function (f) { return root.allowedSubFolderIds.indexOf(f.id) !== -1; });
+  if (rootInfo && Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0 && targetId === rootInfo.folderId) {
+    folders = folders.filter(function (f) { return rootInfo.allowedSubFolderIds.indexOf(f.id) !== -1; });
     files = [];
   }
   if (!session.isAdmin && session.fileFilter) {
@@ -1170,6 +1178,9 @@ function listSubfoldersForPicker(sessionToken, rootKey, folderId) {
       if (sf.isTrashed()) continue;
       folders.push({ id: sf.getId(), name: sf.getName() });
     }
+  }
+  if (rootInfo && Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0 && targetId === rootInfo.folderId) {
+    folders = folders.filter(function (f) { return rootInfo.allowedSubFolderIds.indexOf(f.id) !== -1; });
   }
   folders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
 
@@ -2392,6 +2403,29 @@ function downloadPatchChunk(fileId, offset, length) {
  * 8. v6.1.0: audoc_auth_meta.json 공유 로더 · 파일 필터 · 고객사 전용 결과서 포털
  * ============================================================================ */
 
+function getAuthMetaUpdatedMs_() {
+  try {
+    const csvFile = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID);
+    const parents = csvFile.getParents();
+    if (!parents.hasNext()) return 0;
+    const it = parents.next().getFilesByName('audoc_auth_meta.json');
+    if (!it.hasNext()) return 0;
+    return it.next().getLastUpdated().getTime();
+  } catch (e) {
+    return 0;
+  }
+}
+
+function getEffectivePortalUserScope_(authMeta, email, isAdmin) {
+  if (isAdmin) return null;
+  const key = String(email || '').trim().toLowerCase();
+  if (!key || !authMeta || !authMeta.userAccessScopes || typeof authMeta.userAccessScopes !== 'object') return null;
+  const sc = authMeta.userAccessScopes[key];
+  if (!sc || typeof sc !== 'object') return null;
+  if (sc.enabled === false) return null;
+  return sc;
+}
+
 function readAuthMetaPortal_() {
   try {
     const csvFile = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID);
@@ -2999,4 +3033,98 @@ function camproUploadChunk(sessionToken, uploadId, offset, totalSize, base64Chun
     return { ok: true, done: true, file: fileObj };
   }
   throw new Error('청크 업로드 실패 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
+}
+
+
+/* ============================================================================
+ * 11. DriveCam Pro (캠프로) 자체 OTA 자동 업데이트 엔드포인트 (v6.5.1)
+ *     - 구글 드라이브 캠프로 배포 폴더(비공개 가능)에서 최신 manifest/HTML 제공
+ *     - SHA-256 무결성 해시 자동 계산 및 반환
+ * ============================================================================ */
+
+const CAMPRO_OTA_FOLDER_ID_ = '1BnLPp69XvQZM7y4eDmUYiLEJwPf4KbmW';
+
+function sha256Hex_(text) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || ''), Utilities.Charset.UTF_8);
+  return digest.map(function (b) {
+    const v = b < 0 ? b + 256 : b;
+    return (v < 16 ? '0' : '') + v.toString(16);
+  }).join('');
+}
+
+function findLatestFileByNameInFolder_(folder, exactName) {
+  const it = folder.getFilesByName(exactName);
+  let latest = null;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!latest || f.getLastUpdated().getTime() > latest.getLastUpdated().getTime()) {
+      latest = f;
+    }
+  }
+  return latest;
+}
+
+function checkCamproUpdate(currentVersion, builtinVersion) {
+  const folder = DriveApp.getFolderById(CAMPRO_OTA_FOLDER_ID_);
+  const manifestFile = findLatestFileByNameInFolder_(folder, 'campro_ota_manifest.json');
+  if (!manifestFile) {
+    return {
+      ok: true,
+      available: false,
+      version: String(currentVersion || '0.0.0'),
+      message: '등록된 캠프로 OTA 매니페스트가 없습니다.',
+    };
+  }
+  let manifest = {};
+  try {
+    manifest = JSON.parse(manifestFile.getBlob().getDataAsString('UTF-8') || '{}');
+  } catch (e) {
+    throw new Error('campro_ota_manifest.json 형식이 올바르지 않습니다.');
+  }
+  const remoteVer = String(manifest.version || '').replace(/^v/i, '').trim();
+  if (!remoteVer) {
+    throw new Error('campro_ota_manifest.json에 version 필드가 없습니다.');
+  }
+  return {
+    ok: true,
+    available: true,
+    source: 'gas',
+    version: remoteVer,
+    minApkVersion: String(manifest.minApkVersion || '').replace(/^v/i, '').trim(),
+    sha256: String(manifest.sha256 || '').trim().toLowerCase(),
+    appFileName: String(manifest.appFileName || 'campro_app.html').trim(),
+    notes: String(manifest.notes || '').trim(),
+    releasedAt: String(manifest.releasedAt || manifestFile.getLastUpdated().toISOString().slice(0, 10)),
+    apkUrl: String(manifest.apkUrl || '').trim(),
+  };
+}
+
+function getCamproOtaPackage(requestedVersion) {
+  const folder = DriveApp.getFolderById(CAMPRO_OTA_FOLDER_ID_);
+  const manifestFile = findLatestFileByNameInFolder_(folder, 'campro_ota_manifest.json');
+  let manifest = {};
+  if (manifestFile) {
+    try { manifest = JSON.parse(manifestFile.getBlob().getDataAsString('UTF-8') || '{}'); } catch (e) {}
+  }
+  const appFileName = String(manifest.appFileName || 'campro_app.html').trim();
+  const htmlFile = findLatestFileByNameInFolder_(folder, appFileName);
+  if (!htmlFile) {
+    throw new Error('OTA 앱 패키지 파일(' + appFileName + ')을 찾을 수 없습니다.');
+  }
+  const htmlText = htmlFile.getBlob().getDataAsString('UTF-8');
+  if (!htmlText || htmlText.length < 50000 || htmlText.indexOf('appScreen') === -1 || htmlText.indexOf('</html>') === -1) {
+    throw new Error('서버의 OTA 앱 파일이 손상되었거나 불완전합니다.');
+  }
+  const computedSha256 = sha256Hex_(htmlText);
+  const expectedSha256 = String(manifest.sha256 || '').trim().toLowerCase();
+  if (expectedSha256 && expectedSha256 !== computedSha256) {
+    throw new Error('서버 OTA 파일의 SHA-256 무결성 해시가 일치하지 않습니다.');
+  }
+  return {
+    ok: true,
+    version: String(manifest.version || requestedVersion || '').replace(/^v/i, '').trim(),
+    sha256: computedSha256,
+    size: htmlText.length,
+    html: htmlText,
+  };
 }
