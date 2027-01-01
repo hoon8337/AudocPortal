@@ -23,7 +23,8 @@ const CONFIG = {
   PC_APP_FILE_ID: '',
   MOBILE_APK_FILE_ID: '',
 
-  SESSION_TTL_SECONDS: 21600, // 6시간
+  SESSION_TTL_SECONDS: 21600, // 6시간 (L1 캐시)
+  PERSISTENT_SESSION_DAYS: 30, // 자동 로그인 유지 기간 (30일, PropertiesService L2)
   OTP_TTL_SECONDS: 300,       // 5분
   EDITABLE_EXTENSIONS: ['txt', 'csv', 'json', 'md', 'html', 'htm', 'css', 'js', 'xml', 'log', 'ini', 'yaml', 'yml', 'py'],
   MAX_TEXT_EDIT_BYTES: 2 * 1024 * 1024,
@@ -82,13 +83,16 @@ function doPost(e) {
         result = requestEmailOtp(body.email);
         break;
       case 'verifyEmailOtp':
-        result = verifyEmailOtp(body.email, body.code);
+        result = verifyEmailOtp(body.email, body.code, body.keepLoggedIn !== false);
         break;
       case 'loginWithIdToken':
-        result = loginWithIdToken(body.idToken);
+        result = loginWithIdToken(body.idToken, body.keepLoggedIn !== false);
         break;
       case 'getSessionInfo':
         result = getSessionInfo(body.sessionToken);
+        break;
+      case 'logout':
+        result = logoutSession(body.sessionToken);
         break;
       case 'listFolder':
         result = listFolder(body.sessionToken, body.rootKey, body.folderId);
@@ -209,7 +213,7 @@ function requestEmailOtp(rawEmail) {
   return { sent: true, email: email };
 }
 
-function verifyEmailOtp(rawEmail, rawCode) {
+function verifyEmailOtp(rawEmail, rawCode, keepLoggedIn) {
   const email = normalizeInputEmail_(rawEmail);
   const code = String(rawCode || '').trim();
   if (!email || !code) {
@@ -222,10 +226,10 @@ function verifyEmailOtp(rawEmail, rawCode) {
   if (saved !== code) throw new Error('인증번호가 일치하지 않습니다.');
 
   cache.remove('OTP_' + email);
-  return createSessionForEmail_(email, email.split('@')[0], '');
+  return createSessionForEmail_(email, email.split('@')[0], '', keepLoggedIn !== false);
 }
 
-function loginWithIdToken(idToken) {
+function loginWithIdToken(idToken, keepLoggedIn) {
   if (!idToken) throw new Error('구글 로그인 토큰이 없습니다.');
   const tokenInfoUrl = 'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken);
   const res = UrlFetchApp.fetch(tokenInfoUrl, { muteHttpExceptions: true });
@@ -240,10 +244,10 @@ function loginWithIdToken(idToken) {
   }
 
   const email = String(payload.email || '').trim().toLowerCase();
-  return createSessionForEmail_(email, payload.name || email.split('@')[0], payload.picture || '');
+  return createSessionForEmail_(email, payload.name || email.split('@')[0], payload.picture || '', keepLoggedIn !== false);
 }
 
-function createSessionForEmail_(email, displayName, picture) {
+function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
   const isAdmin = CONFIG.ADMIN_EMAILS.indexOf(email) !== -1;
   const accountsMap = loadAllowedAccountsFromCsv_();
   const accountRecord = accountsMap[email];
@@ -278,7 +282,8 @@ function createSessionForEmail_(email, displayName, picture) {
     csvUpdatedMs: csvUpdatedMs,
     userScope: userScope,
     fileFilter: userScope ? { allowedExts: userScope.allowedExts || [], nameKeywords: userScope.nameKeywords || [] } : null,
-    authPolicyVersion: 'v6.1',
+    authPolicyVersion: 'v6.4',
+    keepLoggedIn: keepLoggedIn !== false,
     createdAt: new Date().toISOString(),
   };
 
@@ -287,9 +292,58 @@ function createSessionForEmail_(email, displayName, picture) {
     JSON.stringify(sessionData),
     CONFIG.SESSION_TTL_SECONDS
   );
+  if (keepLoggedIn !== false) {
+    savePersistentSession_(sessionToken, sessionData);
+  }
 
   reportPortalActivity_(sessionData, 'login', 'AuDoc 포털 로그인', 1, '이메일 인증 로그인 성공');
   return { sessionToken: sessionToken, user: sessionData };
+}
+
+function savePersistentSession_(sessionToken, sessionData) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const now = Date.now();
+    const ttlMs = (CONFIG.PERSISTENT_SESSION_DAYS || 30) * 24 * 60 * 60 * 1000;
+    const compact = {
+      email: sessionData.email,
+      name: sessionData.name,
+      picture: sessionData.picture || '',
+      isAdmin: !!sessionData.isAdmin,
+      companyName: sessionData.companyName || '',
+      expiresAt: now + ttlMs,
+      keepLoggedIn: true
+    };
+    props.setProperty('PSESS_' + sessionToken, JSON.stringify(compact));
+    // 만료된 오래된 영구 세션 정리 (속성 용량 보호)
+    const all = props.getProperties();
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('PSESS_') !== 0) return;
+      try {
+        const obj = JSON.parse(all[k]);
+        if (!obj || !obj.expiresAt || obj.expiresAt < now) {
+          props.deleteProperty(k);
+        }
+      } catch (err) {
+        props.deleteProperty(k);
+      }
+    });
+  } catch (e) {}
+}
+
+function removePersistentSession_(sessionToken) {
+  if (!sessionToken) return;
+  try {
+    PropertiesService.getScriptProperties().deleteProperty('PSESS_' + sessionToken);
+  } catch (e) {}
+}
+
+function logoutSession(sessionToken) {
+  if (sessionToken) {
+    try { CacheService.getScriptCache().remove('SESSION_' + sessionToken); } catch (e) {}
+    removePersistentSession_(sessionToken);
+  }
+  return { loggedOut: true };
 }
 
 function getSessionInfo(sessionToken) {
@@ -528,27 +582,62 @@ function requireSession_(sessionToken) {
   if (!sessionToken) throw new Error('로그인이 필요합니다.');
   const cache = CacheService.getScriptCache();
   const cacheKey = 'SESSION_' + sessionToken;
-  const raw = cache.get(cacheKey);
-  if (!raw) throw new Error('세션이 만료되었습니다. 다시 로그인해 주세요.');
-  const session = JSON.parse(raw);
+  let raw = cache.get(cacheKey);
+  let session = null;
+  let restoredFromPersistent = false;
+
+  if (raw) {
+    session = JSON.parse(raw);
+  } else {
+    // 6시간 L1 캐시가 만료되었더라도 30일 영구 세션(자동 로그인)이 유효하면 자동 복원
+    try {
+      const pRaw = PropertiesService.getScriptProperties().getProperty('PSESS_' + sessionToken);
+      if (pRaw) {
+        const pObj = JSON.parse(pRaw);
+        if (pObj && pObj.email && pObj.expiresAt && Date.now() < pObj.expiresAt) {
+          session = {
+            email: pObj.email,
+            name: pObj.name || pObj.email.split('@')[0],
+            picture: pObj.picture || '',
+            isAdmin: !!pObj.isAdmin,
+            companyName: pObj.companyName || '',
+            roots: null,
+            csvUpdatedMs: 0,
+            userScope: null,
+            fileFilter: null,
+            authPolicyVersion: '',
+            keepLoggedIn: true,
+            createdAt: new Date().toISOString()
+          };
+          restoredFromPersistent = true;
+        } else {
+          removePersistentSession_(sessionToken);
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (!session) throw new Error('세션이 만료되었습니다. 다시 로그인해 주세요.');
 
   // password.csv가 수정되었거나 정책 버전이 갱신되었으면 기존 세션을 즉시 재검증 (정지/삭제 즉시 차단, 주기업 변경 즉시 반영)
   try {
     const csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
-    if (session.authPolicyVersion !== 'v5.4' || !session.csvUpdatedMs || session.csvUpdatedMs !== csvUpdatedMs) {
+    if (restoredFromPersistent || session.authPolicyVersion !== 'v6.4' || !session.csvUpdatedMs || session.csvUpdatedMs !== csvUpdatedMs || !session.roots) {
       const accountsMap = loadAllowedAccountsFromCsv_();
       const accountRecord = accountsMap[session.email];
       if (!session.isAdmin && !accountRecord) {
         cache.remove(cacheKey);
+        removePersistentSession_(sessionToken);
         throw new Error('계정 권한이 변경되었거나 해제되었습니다. 세션이 종료되었으니 다시 로그인해 주세요.');
       }
       if (!session.isAdmin && accountRecord && accountRecord.suspended) {
         cache.remove(cacheKey);
+        removePersistentSession_(sessionToken);
         throw new Error('정지된 계정입니다. 세션이 종료되었으니 관리자에게 문의하세요.');
       }
       const rawCompany = accountRecord ? accountRecord.companyName : (session.isAdmin ? '관리자(전체)' : '');
       const latestCompany = String(rawCompany || '').replace(/\.lnk$/i, '').trim();
-      if (latestCompany !== session.companyName || !session.csvUpdatedMs) {
+      if (restoredFromPersistent || latestCompany !== session.companyName || !session.csvUpdatedMs || !session.roots) {
         session.companyName = latestCompany;
         const latestAuthMeta = readAuthMetaPortal_();
   const latestScope = (!session.isAdmin && latestAuthMeta && latestAuthMeta.userAccessScopes && latestAuthMeta.userAccessScopes[session.email])
@@ -559,8 +648,9 @@ function requireSession_(sessionToken) {
   session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
       }
       session.csvUpdatedMs = csvUpdatedMs;
-      session.authPolicyVersion = 'v5.4';
+      session.authPolicyVersion = 'v6.4';
       cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
+      if (session.keepLoggedIn) savePersistentSession_(sessionToken, session);
     }
   } catch (e) {
     const msg = String((e && e.message) || e || '');

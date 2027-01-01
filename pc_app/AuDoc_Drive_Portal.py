@@ -1,6 +1,6 @@
 """
 오독포탈 (AuDoc Portal) v6.0 — 하이브리드 Windows PC 전용 앱
-- 웹 UI는 Netlify 정식 주소(https://mellifluous-melba-091db0.netlify.app)를 실시간 로드
+- 웹 UI는 Netlify 정식 주소(https://hoon8337.github.io/AudocPortal/)를 실시간 로드
 - 13.1.Patch_AuDocPortal 구글 드라이브 폴더 연동 자동 버전 비교 및 원클릭 .exe 자가 패치
 - Windows 탐색기 폴더 네이티브 복사(CF_HDROP 클립보드 Ctrl+V) + 탐색기 폴더 직접 저장 + 탐색기 드래그 창 브리지
 """
@@ -21,8 +21,8 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.1.0"
-PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://mellifluous-melba-091db0.netlify.app")
+PC_APP_VERSION = "6.4.0"
+PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
     "https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec",
@@ -318,17 +318,17 @@ def apply_exe_self_patch(new_exe_path: str) -> None:
 # ==============================================================================
 class PortalNativeApi:
     def __init__(self):
-        self.window = None
+        self._window = None
 
     def _emit_progress(self, pct: int, status: str, detail: str = ""):
-        if not self.window:
+        if not self._window:
             return
         try:
             js = (
                 "if(window.onNativeTransferProgress)"
                 f"window.onNativeTransferProgress({int(pct)}, {json.dumps(status, ensure_ascii=False)}, {json.dumps(detail, ensure_ascii=False)});"
             )
-            self.window.evaluate_js(js)
+            self._window.evaluate_js(js)
         except Exception:
             pass
 
@@ -362,11 +362,11 @@ class PortalNativeApi:
 
     def save_items_to_pc_folder(self, session_token: str, items: list) -> dict:
         """Windows 네이티브 폴더 선택창 → 초고속 멀티스레드로 원본 폴더 그대로 직접 저장."""
-        if not self.window:
+        if not self._window:
             return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
         import webview  # type: ignore
 
-        selected = self.window.create_file_dialog(webview.FOLDER_DIALOG)
+        selected = self._window.create_file_dialog(webview.FOLDER_DIALOG)
         if not selected:
             return {"ok": False, "cancelled": True}
         dest_dir = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
@@ -453,8 +453,17 @@ def launch():
             height=850,
             min_size=(520, 640),
         )
-        api.window = window
-        webview.start(debug=False)
+        api._window = window
+        storage_dir = os.path.join(
+            os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+            "AuDocPortal",
+            "webview_data",
+        )
+        os.makedirs(storage_dir, exist_ok=True)
+        try:
+            webview.start(debug=False, private_mode=False, storage_path=storage_dir)
+        except TypeError:
+            webview.start(debug=False, private_mode=False)
         return
     except Exception as err:
         print(f"[안내] pywebview 실행 불가({err}) → Edge/Chrome 앱 모드로 실행합니다.")

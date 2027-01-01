@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.0</title>
+  <title>오독포탈 · AuDoc Portal v6.4.0</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -940,11 +940,15 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.0</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.4.0</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
         <input id="emailInput" class="field-input" type="email" placeholder="예: hong@gmail.com 또는 아이디" autocomplete="email" />
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#475569;font-weight:600;margin:2px 2px 14px;cursor:pointer;user-select:none;">
+          <input id="keepLoggedInChk" type="checkbox" checked style="width:16px;height:16px;accent-color:#2563eb;cursor:pointer;" />
+          <span>자동 로그인 유지 (30일 · 업데이트/재실행 시 유지)</span>
+        </label>
         <button id="btnSendOtp" class="btn-grad" onclick="handleRequestOtp()">인증번호 받기</button>
       </div>
 
@@ -978,7 +982,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.0</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.4.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.4.0</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1329,7 +1333,28 @@
      * ============================================================================ */
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec';
     const STORAGE_KEY = 'audoc_portal_session_v4';
+    const KEEP_LOGIN_KEY = 'audoc_portal_keep_login_v4';
+    const LAST_EMAIL_KEY = 'audoc_portal_last_email_v4';
     const VIEW_KEY = 'audoc_portal_view_v4';
+
+    function getSavedSessionToken() {
+      return localStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(STORAGE_KEY) || '';
+    }
+    function saveSessionToken(token, keepLoggedIn) {
+      if (keepLoggedIn) {
+        localStorage.setItem(STORAGE_KEY, token);
+        localStorage.setItem(KEEP_LOGIN_KEY, '1');
+        sessionStorage.removeItem(STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(STORAGE_KEY, token);
+        localStorage.setItem(KEEP_LOGIN_KEY, '0');
+        clearSavedSessionToken();
+      }
+    }
+    function clearSavedSessionToken() {
+      clearSavedSessionToken();
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
 
     const STATE = {
       sessionToken: '',
@@ -1392,7 +1417,7 @@
           errMsg.indexOf('계정 권한이 변경') !== -1
         ) {
           stopSilentSync();
-          localStorage.removeItem(STORAGE_KEY);
+          clearSavedSessionToken();
           STATE.sessionToken = '';
           STATE.user = null;
           STATE.folderCache = {};
@@ -1508,10 +1533,15 @@
       btn.textContent = '인증 확인 중...';
       setLoginMsg('', '');
       try {
-        const data = await callApi('verifyEmailOtp', { email: STATE.pendingEmail, code: code });
+        const keepChk = document.getElementById('keepLoggedInChk');
+        const keepLoggedIn = keepChk ? !!keepChk.checked : true;
+        const data = await callApi('verifyEmailOtp', { email: STATE.pendingEmail, code: code, keepLoggedIn: keepLoggedIn });
         STATE.sessionToken = data.sessionToken;
         STATE.user = data.user;
-        localStorage.setItem(STORAGE_KEY, data.sessionToken);
+        saveSessionToken(data.sessionToken, keepLoggedIn);
+        if (keepLoggedIn && STATE.pendingEmail) {
+          try { localStorage.setItem(LAST_EMAIL_KEY, STATE.pendingEmail); } catch (e) {}
+        }
         enterApp();
       } catch (err) {
         setLoginMsg('err', err.message);
@@ -1536,7 +1566,17 @@
 
     function handleLogout() {
       stopSilentSync();
-      localStorage.removeItem(STORAGE_KEY);
+      const prevToken = STATE.sessionToken || getSavedSessionToken();
+      if (prevToken) {
+        try {
+          fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'logout', sessionToken: prevToken })
+          }).catch(function () {});
+        } catch (e) {}
+      }
+      clearSavedSessionToken();
       STATE.sessionToken = '';
       STATE.user = null;
       STATE.clipboard = null;
@@ -4351,7 +4391,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.0';
+      const APP_VERSION = '6.4.0';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
@@ -4507,17 +4547,48 @@
         if (e.key === 'Enter') handleVerifyOtp();
       });
 
-      const savedToken = localStorage.getItem(STORAGE_KEY);
+      const keepChkInit = document.getElementById('keepLoggedInChk');
+      if (keepChkInit) {
+        const savedPref = localStorage.getItem(KEEP_LOGIN_KEY);
+        keepChkInit.checked = (savedPref !== '0');
+      }
+      const lastEmail = localStorage.getItem(LAST_EMAIL_KEY);
+      const emailInpInit = document.getElementById('emailInput');
+      if (lastEmail && emailInpInit && !emailInpInit.value) {
+        emailInpInit.value = lastEmail;
+      }
+
+      const savedToken = getSavedSessionToken();
       if (savedToken) {
         STATE.sessionToken = savedToken;
-        try {
-          const data = await callApi('getSessionInfo', {});
-          STATE.user = data.user;
-          enterApp();
+        let lastErr = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            const data = await callApi('getSessionInfo', {});
+            STATE.user = data.user;
+            enterApp();
+            return;
+          } catch (e) {
+            lastErr = e;
+            const msg = String((e && e.message) || e || '');
+            const isAuthExpired = /세션|만료|권한|인증|정지|차단|등록되지 않은|유효하지 않은|로그인/.test(msg);
+            if (isAuthExpired) {
+              clearSavedSessionToken();
+              STATE.sessionToken = '';
+              break;
+            }
+            if (attempt < 2) {
+              await new Promise(function (resolve) { setTimeout(resolve, 900); });
+            }
+          }
+        }
+        if (STATE.sessionToken && lastErr) {
+          showLogin();
+          const loginErrEl = document.getElementById('loginError');
+          if (loginErrEl) {
+            loginErrEl.textContent = '일시적인 네트워크 지연으로 세션을 확인하지 못했습니다. 새로고침(F5)하시면 기존 로그인이 유지됩니다.';
+          }
           return;
-        } catch (e) {
-          localStorage.removeItem(STORAGE_KEY);
-          STATE.sessionToken = '';
         }
       }
       showLogin();

@@ -1,7 +1,7 @@
 {
-  "version": "6.1.0",
-  "exeFileName": "AuDoc_Drive_Portal_v6.1.0.exe",
+  "version": "6.4.0",
+  "exeFileName": "AuDoc_Drive_Portal_v6.4.0.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "하위기업(1~N개) 개별 격리 · 보기전용/파일필터 · 고객사 전용 모바일 로고 결과서 홈페이지 지원"
+  "notes": "자동 로그인 유지(30일) 체크박스 추가 · GAS 30일 영구 세션 · PC 앱 WebView2 프로필 고정 및 업데이트 시 로그아웃 방지"
 }
