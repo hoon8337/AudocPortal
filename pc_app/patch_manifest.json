@@ -1,7 +1,7 @@
 {
-  "version": "6.6.6",
-  "exeFileName": "AuDoc_Drive_Portal_v6.6.6.exe",
+  "version": "6.7.0",
+  "exeFileName": "AuDoc_Drive_Portal_v6.7.0.exe",
   "updatedAt": "2027-01-02",
   "forceUpdate": false,
-  "notes": "구버전 위치 클릭 재다운로드 버그 제거 · 다중 파일 다운로드 폴더 일괄 병렬 저장 · 대용량 4중 병렬 청크 및 GAS 캐싱 속도 최적화"
+  "notes": "v6.7.0: 캠프로 사진공유폴더 업로드 차단(L2 캐시 folderId 누락) 버그 완전 수정 · 배포폴더 다운로드전용 고정 · 주기업공유폴더/사진공유폴더 독립 권한·하위기업 격리·확장자 통제 적용 · 하위기업 미선택 시 신규 하위기업 포함 전체 자동 노출"
 }

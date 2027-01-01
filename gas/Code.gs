@@ -301,7 +301,7 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
     csvUpdatedMs: csvUpdatedMs,
     userScope: userScope,
     fileFilter: userScope ? { allowedExts: userScope.allowedExts || [], nameKeywords: userScope.nameKeywords || [] } : null,
-    authPolicyVersion: 'v6.5.4',
+    authPolicyVersion: 'v6.7.0',
     keepLoggedIn: keepLoggedIn !== false,
     createdAt: new Date().toISOString(),
   };
@@ -442,15 +442,124 @@ function loadAllowedAccountsFromCsv_() {
   return accounts;
 }
 
+function normalizePortalFolderPolicy_(rawFolder, fallbackVisible, fallbackRole, fallbackSubs, fallbackExts, fallbackKws) {
+  const f = (rawFolder && typeof rawFolder === 'object') ? rawFolder : {};
+  const visible = (typeof f.visible === 'boolean') ? f.visible : Boolean(fallbackVisible);
+  const role = (String(f.role || fallbackRole || 'editor').trim().toLowerCase() === 'viewer') ? 'viewer' : 'editor';
+  const rawSubs = Array.isArray(f.subCompanies) ? f.subCompanies : (Array.isArray(fallbackSubs) ? fallbackSubs : []);
+  const subCompanies = [];
+  rawSubs.forEach(function (s) {
+    const t = String(s || '').trim();
+    if (t && subCompanies.indexOf(t) === -1) subCompanies.push(t);
+  });
+  const rawExts = Array.isArray(f.allowedExts) ? f.allowedExts : (Array.isArray(fallbackExts) ? fallbackExts : []);
+  const allowedExts = [];
+  rawExts.forEach(function (x) {
+    const t = String(x || '').trim().replace(/^\./, '').toLowerCase();
+    if (t && allowedExts.indexOf(t) === -1) allowedExts.push(t);
+  });
+  const rawKws = Array.isArray(f.nameKeywords) ? f.nameKeywords : (Array.isArray(fallbackKws) ? fallbackKws : []);
+  const nameKeywords = [];
+  rawKws.forEach(function (k) {
+    const t = String(k || '').trim();
+    if (t && nameKeywords.indexOf(t) === -1) nameKeywords.push(t);
+  });
+  // 하위기업을 1개도 선택하지 않으면(미선택) 주기업 하위 전체 허용(신규 하위기업 자동 표시)
+  const scopeMode = subCompanies.length > 0 ? 'sub_only' : 'all';
+  return {
+    visible: visible,
+    role: role,
+    scopeMode: scopeMode,
+    subCompanies: subCompanies,
+    allowedExts: allowedExts,
+    nameKeywords: nameKeywords,
+  };
+}
+
+function normalizePortalUserScope_(userScope) {
+  if (!userScope || typeof userScope !== 'object' || userScope.enabled === false) {
+    return {
+      deploy: { visible: true, role: 'viewer' },
+      buyer: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
+      photo: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
+    };
+  }
+  const legacyRole = (String(userScope.role || 'editor').trim().toLowerCase() === 'viewer') ? 'viewer' : 'editor';
+  const legacySubs = (userScope.scopeMode === 'sub_only' && Array.isArray(userScope.subCompanies)) ? userScope.subCompanies : [];
+  const legacyExts = Array.isArray(userScope.allowedExts) ? userScope.allowedExts : [];
+  const legacyKws = Array.isArray(userScope.nameKeywords) ? userScope.nameKeywords : [];
+  const legacyTabs = (Array.isArray(userScope.visibleTabs) && userScope.visibleTabs.length > 0)
+    ? userScope.visibleTabs.map(function (t) { return String(t || '').trim().toLowerCase(); })
+    : (userScope.hideDeploy ? ['buyer', 'photo'] : ['deploy', 'buyer', 'photo']);
+
+  const deployVisible = (userScope.deploy && typeof userScope.deploy.visible === 'boolean')
+    ? userScope.deploy.visible
+    : (legacyTabs.indexOf('deploy') !== -1);
+
+  const buyer = normalizePortalFolderPolicy_(
+    userScope.buyer,
+    legacyTabs.indexOf('buyer') !== -1,
+    legacyRole,
+    legacySubs,
+    legacyExts,
+    legacyKws
+  );
+  const photo = normalizePortalFolderPolicy_(
+    userScope.photo,
+    legacyTabs.indexOf('photo') !== -1,
+    legacyRole,
+    legacySubs,
+    legacyExts,
+    legacyKws
+  );
+
+  return {
+    deploy: { visible: deployVisible, role: 'viewer' },
+    buyer: buyer,
+    photo: photo,
+  };
+}
+
+function getFolderFileFilter_(session, rootKey) {
+  if (!session || session.isAdmin) return null;
+  const rk = String(rootKey || '').trim().toLowerCase();
+  if (rk === 'deploy') return null;
+  const r = (session.roots && session.roots[rk]) ? session.roots[rk] : null;
+  if (r && r.fileFilter && typeof r.fileFilter === 'object') {
+    const exts = Array.isArray(r.fileFilter.allowedExts) ? r.fileFilter.allowedExts : [];
+    const kws = Array.isArray(r.fileFilter.nameKeywords) ? r.fileFilter.nameKeywords : [];
+    if (exts.length > 0 || kws.length > 0) return r.fileFilter;
+    return null;
+  }
+  return session.fileFilter || null;
+}
+
+function matchesAllowedExtsOnly_(fileName, allowedExts) {
+  const exts = Array.isArray(allowedExts) ? allowedExts.filter(Boolean) : [];
+  if (exts.length === 0) return true;
+  const lower = String(fileName || '').trim().toLowerCase();
+  const dotIdx = lower.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? lower.slice(dotIdx + 1) : '';
+  return exts.some(function (e) { return String(e || '').replace(/^\./, '').toLowerCase() === ext; });
+}
+
 function resolveUserRoots_(companyName, isAdmin, userScope) {
   const deployFolder = DriveApp.getFolderById(CONFIG.FOLDERS.DEPLOY);
   const buyersRoot = DriveApp.getFolderById(CONFIG.FOLDERS.AUDOC_BUYERS);
   const photoRoot = DriveApp.getFolderById(CONFIG.FOLDERS.PHOTO_SHARE);
 
+  const norm = normalizePortalUserScope_(isAdmin ? null : userScope);
+  const buyerPolicy = norm.buyer;
+  const photoPolicy = norm.photo;
+  const deployPolicy = norm.deploy;
+
   let buyerTarget = null;
   let photoTarget = null;
   let buyerAllowedSubIds = null;
   let photoAllowedSubIds = null;
+
+  const isBuyerSubOnly = (!isAdmin && buyerPolicy.subCompanies.length > 0);
+  const isPhotoSubOnly = (!isAdmin && photoPolicy.subCompanies.length > 0);
 
   if (isAdmin) {
     buyerTarget = buyersRoot;
@@ -459,62 +568,48 @@ function resolveUserRoots_(companyName, isAdmin, userScope) {
     buyerTarget = findCompanySubfolder_(buyersRoot, companyName);
     photoTarget = findCompanySubfolder_(photoRoot, companyName);
 
-    if (userScope && userScope.scopeMode === 'sub_only' && Array.isArray(userScope.subCompanies) && userScope.subCompanies.length > 0) {
-      if (buyerTarget) {
-        const matchedBuyerSubs = [];
-        userScope.subCompanies.forEach(function (subName) {
-          const sf = findCompanySubfolder_(buyerTarget, subName);
-          if (sf && matchedBuyerSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedBuyerSubs.push(sf);
-        });
-        if (matchedBuyerSubs.length === 1) {
-          buyerTarget = matchedBuyerSubs[0];
-        } else if (matchedBuyerSubs.length > 1) {
-          buyerAllowedSubIds = matchedBuyerSubs.map(function (f) { return f.getId(); });
-        } else {
-          buyerTarget = null;
-        }
-      }
-      if (photoTarget) {
-        const matchedPhotoSubs = [];
-        userScope.subCompanies.forEach(function (subName) {
-          const sf = findCompanySubfolder_(photoTarget, subName);
-          if (sf && matchedPhotoSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedPhotoSubs.push(sf);
-        });
-        if (matchedPhotoSubs.length === 1) {
-          photoTarget = matchedPhotoSubs[0];
-        } else if (matchedPhotoSubs.length > 1) {
-          photoAllowedSubIds = matchedPhotoSubs.map(function (f) { return f.getId(); });
-        } else {
-          photoTarget = null;
-        }
-      }
-    }
-  }
-
-  const isViewer = (!isAdmin && userScope && userScope.role === 'viewer');
-  const hasSelectedSubs = !!(userScope && Array.isArray(userScope.subCompanies) && userScope.subCompanies.length > 0);
-  // 하위기업을 1개도 선택하지 않았으면(subCompanies가 비어있으면) 주기업 하위 전체(신규 추가 하위기업 포함) 허용으로 간주
-  const isSubOnly = (!isAdmin && userScope && userScope.scopeMode === 'sub_only' && hasSelectedSubs);
-
-  let visibleTabs = ['deploy', 'buyer', 'photo'];
-  if (!isAdmin && userScope) {
-    if (Array.isArray(userScope.visibleTabs) && userScope.visibleTabs.length > 0) {
-      visibleTabs = userScope.visibleTabs.filter(function (k) {
-        return k === 'deploy' || k === 'buyer' || k === 'photo';
+    // 주기업 공유폴더: 하위기업 선택 시에만 격리, 미선택(0개) 시 주기업 하위 전체(신규 하위기업 포함) 허용
+    if (isBuyerSubOnly && buyerTarget) {
+      const matchedBuyerSubs = [];
+      buyerPolicy.subCompanies.forEach(function (subName) {
+        const sf = findCompanySubfolder_(buyerTarget, subName);
+        if (sf && matchedBuyerSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedBuyerSubs.push(sf);
       });
-      if (visibleTabs.length === 0) visibleTabs = ['deploy', 'buyer', 'photo'];
-    } else if (isSubOnly) {
-      visibleTabs = ['deploy', 'buyer'];
+      if (matchedBuyerSubs.length === 1) {
+        buyerTarget = matchedBuyerSubs[0];
+      } else if (matchedBuyerSubs.length > 1) {
+        buyerAllowedSubIds = matchedBuyerSubs.map(function (f) { return f.getId(); });
+      } else {
+        buyerTarget = null;
+      }
+    }
+
+    // 사진공유폴더(포탈 사진탭 + 캠프로): 하위기업 선택 시에만 격리, 미선택(0개) 시 주기업 하위 전체(신규 하위기업 포함) 허용
+    if (isPhotoSubOnly && photoTarget) {
+      const matchedPhotoSubs = [];
+      photoPolicy.subCompanies.forEach(function (subName) {
+        const sf = findCompanySubfolder_(photoTarget, subName);
+        if (sf && matchedPhotoSubs.every(function (x) { return x.getId() !== sf.getId(); })) matchedPhotoSubs.push(sf);
+      });
+      if (matchedPhotoSubs.length === 1) {
+        photoTarget = matchedPhotoSubs[0];
+      } else if (matchedPhotoSubs.length > 1) {
+        photoAllowedSubIds = matchedPhotoSubs.map(function (f) { return f.getId(); });
+      } else {
+        photoTarget = null;
+      }
     }
   }
-  const showDeploy = isAdmin || visibleTabs.indexOf('deploy') !== -1;
-  const showBuyer = isAdmin || visibleTabs.indexOf('buyer') !== -1;
-  const showPhoto = isAdmin || visibleTabs.indexOf('photo') !== -1;
-  const buyerLabel = isSubOnly
-    ? buildSubCompanyDisplayLabel_(buyerTarget, buyerAllowedSubIds, userScope.subCompanies, '주기업 공유폴더')
+
+  const showDeploy = isAdmin || deployPolicy.visible !== false;
+  const showBuyer = isAdmin || buyerPolicy.visible !== false;
+  const showPhoto = isAdmin || photoPolicy.visible !== false;
+
+  const buyerLabel = isBuyerSubOnly
+    ? buildSubCompanyDisplayLabel_(buyerTarget, buyerAllowedSubIds, buyerPolicy.subCompanies, '주기업 공유폴더')
     : '주기업 공유폴더';
-  const photoLabel = isSubOnly
-    ? buildSubCompanyDisplayLabel_(photoTarget, photoAllowedSubIds, userScope.subCompanies, '사진공유폴더')
+  const photoLabel = isPhotoSubOnly
+    ? buildSubCompanyDisplayLabel_(photoTarget, photoAllowedSubIds, photoPolicy.subCompanies, '사진공유폴더')
     : '사진공유폴더';
 
   return {
@@ -523,29 +618,38 @@ function resolveUserRoots_(companyName, isAdmin, userScope) {
       label: '배포폴더',
       folderId: showDeploy ? deployFolder.getId() : '',
       folderName: showDeploy ? deployFolder.getName() : '',
-      canEdit: isAdmin,
+      canEdit: isAdmin, // 배포폴더는 일반 사용자 항상 다운로드 전용
       locked: !showDeploy,
       hidden: !showDeploy,
+      fileFilter: null,
     },
     buyer: {
       key: 'buyer',
       label: buyerLabel,
       folderId: (showBuyer && buyerTarget) ? buyerTarget.getId() : '',
       folderName: (showBuyer && buyerTarget) ? buyerTarget.getName() : '',
-      canEdit: showBuyer && !!buyerTarget && !isViewer,
+      canEdit: showBuyer && !!buyerTarget && (isAdmin || buyerPolicy.role !== 'viewer'),
       locked: !showBuyer || !buyerTarget,
       hidden: !showBuyer,
       allowedSubFolderIds: showBuyer ? buyerAllowedSubIds : null,
+      fileFilter: isAdmin ? null : {
+        allowedExts: buyerPolicy.allowedExts || [],
+        nameKeywords: buyerPolicy.nameKeywords || [],
+      },
     },
     photo: {
       key: 'photo',
       label: photoLabel,
       folderId: (showPhoto && photoTarget) ? photoTarget.getId() : '',
       folderName: (showPhoto && photoTarget) ? photoTarget.getName() : '',
-      canEdit: showPhoto && !!photoTarget && !isViewer,
+      canEdit: showPhoto && !!photoTarget && (isAdmin || photoPolicy.role !== 'viewer'),
       locked: !showPhoto || !photoTarget,
       hidden: !showPhoto,
       allowedSubFolderIds: showPhoto ? photoAllowedSubIds : null,
+      fileFilter: isAdmin ? null : {
+        allowedExts: photoPolicy.allowedExts || [],
+        nameKeywords: photoPolicy.nameKeywords || [],
+      },
     },
   };
 }
@@ -703,7 +807,7 @@ function requireSession_(sessionToken) {
       try { cache.put('META_AUTH_UPD_MS_V666', String(metaUpdatedMs), 45); } catch (_) {}
     }
     const needRefresh = restoredFromPersistent
-      || session.authPolicyVersion !== 'v6.6.8'
+      || session.authPolicyVersion !== 'v6.7.0'
       || !session.csvUpdatedMs
       || session.csvUpdatedMs !== csvUpdatedMs
       || session.metaUpdatedMs !== metaUpdatedMs
@@ -731,7 +835,7 @@ function requireSession_(sessionToken) {
       session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
       session.csvUpdatedMs = csvUpdatedMs;
       session.metaUpdatedMs = metaUpdatedMs;
-      session.authPolicyVersion = 'v6.6.8';
+      session.authPolicyVersion = 'v6.7.0';
       cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
       if (session.keepLoggedIn) savePersistentSession_(sessionToken, session);
     }
@@ -948,15 +1052,17 @@ function makeShortAccessCacheKey_(session, itemId, isFolder) {
   ].join('|');
   const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, raw);
   const hex = digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
-  return 'ACC666_' + hex;
+  return 'ACC670_' + hex;
 }
 
-function saveAccessCacheL2_(l2Key, rootInfo) {
+function saveAccessCacheL2_(l2Key, rootInfo, blockDirectRootWrite) {
   try {
     if (!rootInfo) return;
     CacheService.getScriptCache().put(l2Key, JSON.stringify({
       key: rootInfo.key || '',
-      canEdit: !!rootInfo.canEdit
+      folderId: rootInfo.folderId || '',
+      canEdit: !!rootInfo.canEdit,
+      blockDirectRootWrite: !!blockDirectRootWrite
     }), 60);
   } catch (_) {}
 }
@@ -966,6 +1072,7 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
   const cacheKey = (session.email || '') + ':' + itemId + ':' + (isFolder ? 'D' : 'F');
   if (ACCESS_VERIFY_CACHE_[cacheKey]) {
     const cachedRoot = ACCESS_VERIFY_CACHE_[cacheKey];
+    if (requireWrite && cachedRoot.blockDirectRootWrite) throw new Error('하위기업 전용 계정은 상위 주기업 루트에 직접 쓰기할 수 없습니다.');
     if (requireWrite && !cachedRoot.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
     return cachedRoot;
   }
@@ -975,11 +1082,12 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
     if (l2Raw) {
       const l2Obj = JSON.parse(l2Raw);
       ACCESS_VERIFY_CACHE_[cacheKey] = l2Obj;
+      if (requireWrite && l2Obj.blockDirectRootWrite) throw new Error('하위기업 전용 계정은 상위 주기업 루트에 직접 쓰기할 수 없습니다.');
       if (requireWrite && !l2Obj.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
       return l2Obj;
     }
   } catch (e) {
-    if (e && e.message && e.message.indexOf('읽기/다운로드 전용') >= 0) throw e;
+    if (e && e.message && (e.message.indexOf('읽기/다운로드 전용') >= 0 || e.message.indexOf('직접 쓰기할 수 없습니다') >= 0)) throw e;
   }
   const allowedRootIds = {};
   Object.keys(session.roots).forEach(function (k) {
@@ -1005,11 +1113,12 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
 
   if (isFolder && allowedRootIds[itemId]) {
     const rootInfo = allowedRootIds[itemId];
-    if (requireWrite && Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0) {
+    const hasSubLimit = Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0;
+    if (requireWrite && hasSubLimit) {
       throw new Error('하위기업 전용 계정은 상위 주기업 루트에 직접 쓰기할 수 없습니다.');
     }
-    ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
-    saveAccessCacheL2_(l2Key, rootInfo);
+    ACCESS_VERIFY_CACHE_[cacheKey] = hasSubLimit ? Object.assign({}, rootInfo, { blockDirectRootWrite: true }) : rootInfo;
+    saveAccessCacheL2_(l2Key, rootInfo, hasSubLimit);
     if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
     return rootInfo;
   }
@@ -1033,8 +1142,7 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
     if (allowedSubRootIds[pid]) {
       const subRootInfo = allowedSubRootIds[pid];
       ACCESS_VERIFY_CACHE_[cacheKey] = subRootInfo;
-      saveAccessCacheL2_(l2Key, subRootInfo);
-    saveAccessCacheL2_(l2Key, subRootInfo);
+      saveAccessCacheL2_(l2Key, subRootInfo, false);
       if (requireWrite && !subRootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
       return subRootInfo;
     }
@@ -1044,8 +1152,7 @@ function assertAccessAllowed_(session, itemId, isFolder, requireWrite) {
         throw new Error('허용되지 않은 하위기업 폴더 또는 파일입니다.');
       }
       ACCESS_VERIFY_CACHE_[cacheKey] = rootInfo;
-      saveAccessCacheL2_(l2Key, rootInfo);
-    saveAccessCacheL2_(l2Key, rootInfo);
+      saveAccessCacheL2_(l2Key, rootInfo, false);
       if (requireWrite && !rootInfo.canEdit) throw new Error('이 폴더는 읽기/다운로드 전용입니다.');
       return rootInfo;
     }
@@ -1244,8 +1351,9 @@ function listFolder(sessionToken, rootKey, folderId) {
     folders = folders.filter(function (f) { return rootInfo.allowedSubFolderIds.indexOf(f.id) !== -1; });
     files = [];
   }
-  if (!session.isAdmin && rootKey !== 'deploy' && session.fileFilter) {
-    files = files.filter(function (f) { return matchesFileFilter_(f.name, session.fileFilter); });
+  const activeFilter = getFolderFileFilter_(session, rootKey);
+  if (activeFilter) {
+    files = files.filter(function (f) { return matchesFileFilter_(f.name, activeFilter); });
   }
   folders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
   files.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
@@ -1342,7 +1450,8 @@ function searchInRoot(sessionToken, rootKey, keyword) {
       const f = fs.next();
       if (f.isTrashed()) continue;
       const fname = f.getName();
-      if (!session.isAdmin && rootKey !== 'deploy' && session.fileFilter && !matchesFileFilter_(fname, session.fileFilter)) continue;
+      const searchFilter = getFolderFileFilter_(session, rootKey);
+      if (searchFilter && !matchesFileFilter_(fname, searchFilter)) continue;
       if (fname.toLowerCase().indexOf(q) !== -1) {
         const item = serializeFile_(f, !!session.isAdmin);
         item.parentName = folder.getName();
@@ -1431,7 +1540,8 @@ function getDownloadData(sessionToken, fileId) {
   const session = requireSession_(sessionToken);
   const accessRoot = assertAccessAllowed_(session, fileId, false, false);
   const file = DriveApp.getFileById(fileId);
-  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+  const dlFilter = getFolderFileFilter_(session, accessRoot && accessRoot.key);
+  if (dlFilter && !matchesFileFilter_(file.getName(), dlFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
   const mime = file.getMimeType();
@@ -1509,7 +1619,8 @@ function getFastPreview(sessionToken, fileId, maxWidth) {
   const mime = String(meta.mimeType || 'application/octet-stream');
   const size = Number(meta.size || 0);
 
-  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(fileName, session.fileFilter)) {
+  const prevFilter = getFolderFileFilter_(session, accessRoot && accessRoot.key);
+  if (prevFilter && !matchesFileFilter_(fileName, prevFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
 
@@ -1672,7 +1783,8 @@ function getDownloadChunk(sessionToken, fileId, offset, length) {
     fMeta = { name: file.getName(), size: Number(file.getSize() || 0) };
     try { cache.put(fMetaKey, JSON.stringify(fMeta), 60); } catch (_) {}
   }
-  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(fMeta.name, session.fileFilter)) {
+  const chunkFilter = getFolderFileFilter_(session, accessRoot && accessRoot.key);
+  if (chunkFilter && !matchesFileFilter_(fMeta.name, chunkFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
   const totalSize = Number(fMeta.size || 0);
@@ -1738,7 +1850,11 @@ function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, repl
   const blob = Utilities.newBlob(bytes, mimeType || 'application/octet-stream', safeName);
 
   if (replaceFileId) {
-    assertAccessAllowed_(session, replaceFileId, false, true);
+    const repRoot = assertAccessAllowed_(session, replaceFileId, false, true);
+    const repFilter = getFolderFileFilter_(session, repRoot && repRoot.key);
+    if (repFilter && repFilter.allowedExts && repFilter.allowedExts.length > 0 && !matchesAllowedExtsOnly_(safeName, repFilter.allowedExts)) {
+      throw new Error('이 폴더에서 허용되지 않은 파일 확장자입니다. (허용: ' + repFilter.allowedExts.join(', ') + ')');
+    }
     const oldFile = DriveApp.getFileById(replaceFileId);
     const parents = oldFile.getParents();
     if (!parents.hasNext()) throw new Error('대상 파일의 상위 폴더를 찾을 수 없습니다.');
@@ -1749,7 +1865,11 @@ function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, repl
     return serializeFile_(newFile, !!session.isAdmin);
   }
 
-  assertAccessAllowed_(session, folderId, true, true);
+  const upRoot = assertAccessAllowed_(session, folderId, true, true);
+  const upFilter = getFolderFileFilter_(session, upRoot && upRoot.key);
+  if (upFilter && upFilter.allowedExts && upFilter.allowedExts.length > 0 && !matchesAllowedExtsOnly_(safeName, upFilter.allowedExts)) {
+    throw new Error('이 폴더에서 허용되지 않은 파일 확장자입니다. (허용: ' + upFilter.allowedExts.join(', ') + ')');
+  }
   const created = DriveApp.getFolderById(folderId).createFile(blob);
   const isPhotoNew = /^image\/|video\//i.test(mimeType || '') || /\.(jpg|jpeg|png|webp|heic|mp4|mov)$/i.test(safeName);
   reportPortalActivity_(session, isPhotoNew ? 'photo_upload' : 'file_upload', safeName, 1, '포털 파일 업로드');
@@ -1758,9 +1878,15 @@ function uploadFile(sessionToken, folderId, fileName, mimeType, base64Data, repl
 
 function renameItem(sessionToken, itemId, isFolder, newName) {
   const session = requireSession_(sessionToken);
-  assertAccessAllowed_(session, itemId, isFolder, true);
+  const rnRoot = assertAccessAllowed_(session, itemId, isFolder, true);
   const trimmed = String(newName || '').trim();
   if (!trimmed) throw new Error('새 이름을 입력해 주세요.');
+  if (!isFolder) {
+    const rnFilter = getFolderFileFilter_(session, rnRoot && rnRoot.key);
+    if (rnFilter && rnFilter.allowedExts && rnFilter.allowedExts.length > 0 && !matchesAllowedExtsOnly_(trimmed, rnFilter.allowedExts)) {
+      throw new Error('이 폴더에서 허용되지 않은 파일 확장자입니다. (허용: ' + rnFilter.allowedExts.join(', ') + ')');
+    }
+  }
 
   if (isFolder) {
     const f = DriveApp.getFolderById(itemId);
@@ -3056,8 +3182,12 @@ function assertCamproItemAccess_(session, itemId, isFolderHint, requireWrite) {
       matchedRoot = assertAccessAllowed_(session, resolvedId, false, !!requireWrite);
     }
   }
-  if (!session.isAdmin && matchedRoot && matchedRoot.folderId !== photoRoot.folderId) {
-    throw new Error('캠프로는 배정된 사진공유폴더(5.1.PHOTO) 내에서만 접근할 수 있습니다.');
+  if (!session.isAdmin && matchedRoot) {
+    const isPhotoKey = matchedRoot.key === 'photo';
+    const isPhotoFolder = matchedRoot.folderId ? (matchedRoot.folderId === photoRoot.folderId) : isPhotoKey;
+    if (!isPhotoKey && !isPhotoFolder) {
+      throw new Error('캠프로는 배정된 사진공유폴더(5.1.PHOTO) 내에서만 접근할 수 있습니다.');
+    }
   }
   return { resolvedId: resolvedId, photoRoot: photoRoot, matchedRoot: matchedRoot };
 }
@@ -3127,6 +3257,14 @@ function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary)
           } catch (e) {
             return false;
           }
+        });
+      }
+      // 사진공유폴더 확장자 정책이 지정된 경우 일반 파일에만 적용 (폴더는 항상 노출)
+      const photoFileFilter = getFolderFileFilter_(session, 'photo');
+      if (photoFileFilter && !session.isAdmin) {
+        parsed.files = parsed.files.filter(function (f) {
+          if (f.mimeType === 'application/vnd.google-apps.folder') return true;
+          return matchesFileFilter_(f.name || '', photoFileFilter);
         });
       }
     }
@@ -3261,6 +3399,10 @@ function camproUploadInit(sessionToken, folderId, fileName, mimeType, totalSize)
   const cleanMime = String(mimeType || 'application/octet-stream').trim();
   const sizeNum = Number(totalSize || 0);
   if (sizeNum <= 0) throw new Error('업로드할 파일 크기가 올바르지 않습니다.');
+  const photoUpFilter = getFolderFileFilter_(session, 'photo');
+  if (photoUpFilter && photoUpFilter.allowedExts && photoUpFilter.allowedExts.length > 0 && !matchesAllowedExtsOnly_(cleanName, photoUpFilter.allowedExts)) {
+    throw new Error('사진공유폴더에서 허용되지 않은 파일 확장자입니다. (허용: ' + photoUpFilter.allowedExts.join(', ') + ')');
+  }
 
   const headers = driveApiHeaders_();
   headers['X-Upload-Content-Type'] = cleanMime;
