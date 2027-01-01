@@ -1,7 +1,7 @@
 {
-  "version": "6.5.4",
-  "exeFileName": "AuDoc_Drive_Portal_v6.5.4.exe",
+  "version": "6.6.0",
+  "exeFileName": "AuDoc_Drive_Portal_v6.6.0.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "하위기업 세부설정의 포탈 노출 폴더 탭(배포폴더·주기업공유폴더·사진공유폴더) 선택 연동 및 탭 자동 숨김/초기 탭 선택 지원 · 버전 동기화 수정"
+  "notes": "CamPro 다중 폴더 동시 복붙 · 윈도우 탐색기급 0ms 무로딩 프리페치/낙관적 UI · 상단 다운로드 화살표 트레이(저장 위치 선택·폴더 바로 열기)"
 }

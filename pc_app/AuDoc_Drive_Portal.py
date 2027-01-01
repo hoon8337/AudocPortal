@@ -21,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.5.4"
+PC_APP_VERSION = "6.6.0"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -386,7 +386,8 @@ class PortalNativeApi:
             return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
         import webview  # type: ignore
 
-        selected = self._window.create_file_dialog(webview.FOLDER_DIALOG)
+        dlg_type = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+        selected = self._window.create_file_dialog(dlg_type)
         if not selected:
             return {"ok": False, "cancelled": True}
         dest_dir = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
@@ -433,6 +434,116 @@ class PortalNativeApi:
                 else:
                     subprocess.Popen(["explorer", stage_dir])
             return {"ok": True, "clipboardCopied": copied, **res}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+
+    def _settings_path(self) -> str:
+        base = os.path.join(os.environ.get("LOCALAPPDATA", tempfile.gettempdir()), "AuDocPortal")
+        os.makedirs(base, exist_ok=True)
+        return os.path.join(base, "portal_settings.json")
+
+    def _load_settings(self) -> dict:
+        default_dl = os.path.join(os.path.expanduser("~"), "Downloads")
+        if not os.path.isdir(default_dl):
+            default_dl = os.path.expanduser("~")
+        data = {"downloadDir": default_dl, "askEveryTime": False}
+        try:
+            p = self._settings_path()
+            if os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    saved = json.load(f)
+                if isinstance(saved, dict):
+                    if saved.get("downloadDir") and os.path.isdir(saved["downloadDir"]):
+                        data["downloadDir"] = saved["downloadDir"]
+                    if "askEveryTime" in saved:
+                        data["askEveryTime"] = bool(saved["askEveryTime"])
+        except Exception:
+            pass
+        return data
+
+    def _save_settings(self, data: dict) -> None:
+        try:
+            with open(self._settings_path(), "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    def get_download_settings(self) -> dict:
+        return {"ok": True, **self._load_settings()}
+
+    def choose_default_download_dir(self) -> dict:
+        if not self._window:
+            return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
+        import webview  # type: ignore
+        dlg_type = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+        selected = self._window.create_file_dialog(dlg_type)
+        if not selected:
+            return {"ok": False, "cancelled": True}
+        dest_dir = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
+        if not os.path.isdir(dest_dir):
+            os.makedirs(dest_dir, exist_ok=True)
+        st = self._load_settings()
+        st["downloadDir"] = dest_dir
+        self._save_settings(st)
+        return {"ok": True, **st}
+
+    def set_download_ask_mode(self, ask_every_time: bool) -> dict:
+        st = self._load_settings()
+        st["askEveryTime"] = bool(ask_every_time)
+        self._save_settings(st)
+        return {"ok": True, **st}
+
+    def download_files_to_pc(self, session_token: str, items: list, ask_location: bool = False) -> dict:
+        """단일/다중 파일을 지정 폴더(또는 선택한 폴더)에 직접 저장하고 정확한 저장 경로 반환."""
+        if not self._window:
+            return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
+        st = self._load_settings()
+        dest_dir = st["downloadDir"]
+        if ask_location or st.get("askEveryTime"):
+            import webview  # type: ignore
+            dlg_type = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
+            selected = self._window.create_file_dialog(dlg_type)
+            if not selected:
+                return {"ok": False, "cancelled": True}
+            dest_dir = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
+        os.makedirs(dest_dir, exist_ok=True)
+        try:
+            res = download_items_to_local_dir(
+                session_token,
+                items,
+                dest_dir,
+                progress_cb=self._emit_progress,
+            )
+            top_paths = res.get("topPaths") or []
+            saved_path = top_paths[0] if top_paths else dest_dir
+            return {"ok": True, "savedPath": saved_path, "destDir": dest_dir, **res}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def open_path_in_explorer(self, target_path: str) -> dict:
+        try:
+            p = os.path.normpath(str(target_path or "").strip())
+            if not p or not os.path.exists(p):
+                st = self._load_settings()
+                p = st["downloadDir"]
+            if os.name == "nt":
+                if os.path.isfile(p):
+                    subprocess.Popen(["explorer", "/select,", p])
+                else:
+                    subprocess.Popen(["explorer", p])
+            return {"ok": True, "path": p}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def open_file_native(self, target_path: str) -> dict:
+        try:
+            p = os.path.normpath(str(target_path or "").strip())
+            if not p or not os.path.exists(p):
+                return {"ok": False, "error": "파일을 찾을 수 없습니다."}
+            if os.name == "nt":
+                os.startfile(p)
+            return {"ok": True}
         except Exception as err:
             return {"ok": False, "error": str(err)}
 

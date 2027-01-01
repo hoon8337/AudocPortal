@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.5.4</title>
+  <title>오독포탈 · AuDoc Portal v6.6.0</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -785,6 +785,255 @@
     }
     .picker-row:last-child { border-bottom: none; }
     .picker-row:hover { background: var(--brand-50); color: var(--brand-600); }
+    /* === v6.6.0 Zero-Spinner Slim Top Progress Bar & Instant Explorer UX === */
+    .top-progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      z-index: 99999;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      background: rgba(37, 99, 235, 0.12);
+      overflow: hidden;
+    }
+    .top-progress-bar.active { opacity: 1; }
+    .top-progress-bar::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -40%;
+      width: 45%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, #2563eb 35%, #38bdf8 70%, transparent);
+      animation: topProgressSweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    @keyframes topProgressSweep {
+      0% { left: -45%; }
+      100% { left: 105%; }
+    }
+    .explorer-stage { transition: opacity 0.12s ease; }
+    .explorer-stage.soft-loading { opacity: 0.72; }
+    .skeleton-list { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .skeleton-row {
+      height: 44px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+      background-size: 200% 100%;
+      animation: shimmerLoad 1.1s linear infinite;
+    }
+    @keyframes shimmerLoad {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* === v6.6.0 Top-Right Windows/Chrome-Style Download Arrow Tray === */
+    .dl-tray-wrap { position: relative; display: inline-flex; align-items: center; }
+    .dl-tray-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .dl-tray-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+    .dl-tray-btn.has-new { background: #eff6ff; border-color: #3b82f6; color: #1d4ed8; }
+    .dl-tray-btn.downloading { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+    .dl-tray-arrow { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+    .dl-tray-btn.bounce .dl-tray-arrow { animation: dlArrowBounce 0.65s ease 2; }
+    @keyframes dlArrowBounce {
+      0%, 100% { transform: translateY(0); }
+      40% { transform: translateY(4px); }
+      70% { transform: translateY(-2px); }
+    }
+    .dl-tray-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+    }
+    .dl-tray-badge.show { display: inline-flex; }
+    .dl-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 380px;
+      max-width: calc(100vw - 24px);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+      z-index: 9500;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .dl-popover.open { display: flex; }
+    .dl-pop-head {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dl-pop-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dl-pop-title { font-size: 14px; font-weight: 800; color: #0f172a; }
+    .dl-pop-dir-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      color: #475569;
+    }
+    .dl-pop-dir-path {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+    .dl-pop-ask-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+    .dl-pop-list {
+      max-height: 310px;
+      overflow-y: auto;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .dl-pop-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      transition: background 0.12s;
+    }
+    .dl-pop-item:hover { background: #f1f5f9; border-color: #e2e8f0; }
+    .dl-pop-ico { font-size: 20px; flex-shrink: 0; }
+    .dl-pop-info { flex: 1; min-width: 0; }
+    .dl-pop-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dl-pop-meta {
+      font-size: 11.5px;
+      color: #64748b;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .dl-pop-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .dl-pop-empty { padding: 26px 14px; text-align: center; color: #94a3b8; font-size: 12.5px; }
+
+    /* === v6.6.0 CamPro-style Multi-Folder Copy/Paste Picker === */
+    .picker-selected-tray {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .picker-tray-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #1d4ed8;
+    }
+    .picker-tray-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-height: 82px;
+      overflow-y: auto;
+    }
+    .picker-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #93c5fd;
+      color: #1e40af;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      max-width: 240px;
+    }
+    .picker-chip-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .picker-chip-x { border: none; background: transparent; color: #64748b; cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; }
+    .picker-chip-x:hover { color: #dc2626; }
+    .picker-row.checked { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+    .picker-row-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+    .picker-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .picker-open-btn {
+      border: 1px solid #dbeafe;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .picker-open-btn:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .picker-sub-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .picker-sub-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+
 
     /* Empty & Loading */
     .state-box {
@@ -926,6 +1175,7 @@
   </style>
 </head>
 <body>
+  <div id="topProgressBar" class="top-progress-bar"></div>
 
   <!-- KakaoTalk In-App Browser Auto-Bridge Banner -->
   <div id="kakaoBar" class="kakao-bar">
@@ -940,7 +1190,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.5.4</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.0</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -982,11 +1232,40 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.5.4 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.5.4</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.0</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
       <div class="topbar-right">
+        <div id="dlTrayWrap" class="dl-tray-wrap">
+          <button type="button" id="btnDownloadsTray" class="dl-tray-btn" title="최근 다운로드 및 저장 위치 확인" onclick="toggleDownloadsPopover(event)">
+            <span class="dl-tray-arrow">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+            </span>
+            <span class="btn-label-hide-sm">다운로드</span>
+            <span id="dlTrayBadge" class="dl-tray-badge">0</span>
+          </button>
+          <div id="downloadsPopover" class="dl-popover" onclick="event.stopPropagation()">
+            <div class="dl-pop-head">
+              <div class="dl-pop-head-top">
+                <span class="dl-pop-title">⬇️ 최근 다운로드</span>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" id="btnOpenDefaultDlFolder" class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:11.5px;" onclick="openDefaultDownloadFolder()">📂 폴더 열기</button>
+                  <button type="button" class="btn btn-sm" style="padding:3px 7px;font-size:11px;" onclick="clearDownloadHistory()">기록 비우기</button>
+                </div>
+              </div>
+              <div class="dl-pop-dir-row" id="dlDirSettingsRow">
+                <span id="dlCurrentDirText" class="dl-pop-dir-path" title="">📁 저장 위치: 브라우저 기본 다운로드 폴더</span>
+                <button type="button" id="btnChangeDlDir" class="btn btn-sm" style="padding:2px 8px;font-size:11px;flex-shrink:0;" onclick="changeDefaultDownloadDir()">위치 변경</button>
+              </div>
+              <label id="dlAskEveryLabel" class="dl-pop-ask-row" style="display:none;">
+                <input type="checkbox" id="dlAskEveryChk" onchange="toggleDownloadAskEvery(this.checked)" />
+                <span>다운로드할 때마다 저장 위치 묻기</span>
+              </label>
+            </div>
+            <div id="dlPopList" class="dl-pop-list"></div>
+          </div>
+        </div>
         <button id="btnInstallTop" class="btn btn-soft btn-sm" onclick="openInstallGuide('auto')">📲 앱 설치</button>
         <span id="userEmailText" class="user-email"></span>
         <button class="btn btn-sm" onclick="handleLogout()">로그아웃</button>
@@ -1056,8 +1335,9 @@
       <!-- Clipboard Bar -->
       <div id="clipboardBar" class="clipboard-bar">
         <div id="clipboardText"></div>
-        <div style="display:flex;gap:7px;">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button id="btnPasteHere" class="btn btn-primary btn-sm" onclick="handlePasteHere()">📥 여기에 붙여넣기</button>
+          <button id="btnPasteMulti" class="btn btn-soft btn-sm" onclick="openMultiPasteFromClipboard()">📑 여러 폴더 동시 붙여넣기</button>
           <button class="btn btn-sm" onclick="clearClipboard()">취소</button>
         </div>
       </div>
@@ -1214,10 +1494,15 @@
       </div>
       <div class="modal-body">
         <div id="pickerRoots" class="picker-roots"></div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <div class="picker-sub-bar">
           <div id="pickerCrumbs" class="breadcrumbs" style="font-size:13px;"></div>
-          <button class="btn btn-sm" onclick="handlePickerNewFolder()">+ 새 폴더</button>
+          <div class="picker-sub-actions">
+            <button id="btnPickerSelectAll" class="btn btn-sm" style="display:none;" onclick="togglePickerSelectAllVisible()">☑️ 목록 전체선택</button>
+            <button id="btnPickerAddCurrent" class="btn btn-soft btn-sm" style="display:none;" onclick="addCurrentPickerFolderAsTarget()">+ 현재 폴더 담기</button>
+            <button class="btn btn-sm" onclick="handlePickerNewFolder()">+ 새 폴더</button>
+          </div>
         </div>
+        <div id="pickerSelectedTray" class="picker-selected-tray" style="display:none;"></div>
         <div id="pickerList" class="picker-list"></div>
       </div>
       <div class="modal-foot">
@@ -1382,13 +1667,15 @@
       treeNodes: {}, // folderId -> { id, name, rootKey, children: [{id, name}] | null, loaded: bool, loading: bool }
       treeExpanded: {}, // folderId -> true
       deferredInstallPrompt: null,
+      pickerCache: {},
       picker: {
         mode: 'move', // 'move' | 'copy'
         items: [],
         rootKey: 'buyer',
         folderId: '',
         breadcrumbs: [],
-        folders: []
+        folders: [],
+        selectedTargets: {}
       }
     };
 
@@ -1673,9 +1960,71 @@
       return email + '|' + comp + '|' + rootKey + '|' + rootFid + ':' + (folderId || 'ROOT');
     }
 
+    /* ================= INSTANT EXPLORER ENGINE (v6.6.0 Zero-Spinner & Prefetch) ================= */
+    const IN_FLIGHT_FOLDERS = {};
+    const FOLDER_CACHE_FRESH_MS = 15000;
+    let topProgressCount = 0;
+    let prefetchBatchTimer = null;
+
+    function startTopProgress() {
+      topProgressCount++;
+      const el = document.getElementById('topProgressBar');
+      if (el) el.classList.add('active');
+    }
+
+    function stopTopProgress() {
+      topProgressCount = Math.max(0, topProgressCount - 1);
+      if (topProgressCount === 0) {
+        const el = document.getElementById('topProgressBar');
+        if (el) el.classList.remove('active');
+      }
+    }
+
+    function getSessionCacheStorageKey() {
+      const email = (STATE.user && STATE.user.email) ? STATE.user.email.toLowerCase() : 'guest';
+      return 'audoc_fcache_v66_' + email;
+    }
+
+    function persistFolderCacheEntry(ck, data) {
+      if (!ck || !data) return;
+      STATE.folderCache[ck] = { data: data, ts: Date.now() };
+      if (data.currentFolder && data.currentFolder.id) {
+        const rk = ck.split(':')[0];
+        STATE.folderCache[getCacheKey(rk, data.currentFolder.id)] = { data: data, ts: Date.now() };
+      }
+      try {
+        const keys = Object.keys(STATE.folderCache);
+        if (keys.length > 45) {
+          keys.sort(function (a, b) { return (STATE.folderCache[a].ts || 0) - (STATE.folderCache[b].ts || 0); });
+          for (let i = 0; i < keys.length - 40; i++) delete STATE.folderCache[keys[i]];
+        }
+        const compact = {};
+        Object.keys(STATE.folderCache).slice(-30).forEach(function (k) {
+          compact[k] = STATE.folderCache[k];
+        });
+        sessionStorage.setItem(getSessionCacheStorageKey(), JSON.stringify(compact));
+      } catch (e) {}
+    }
+
+    function hydrateFolderCacheFromSession() {
+      try {
+        const raw = sessionStorage.getItem(getSessionCacheStorageKey());
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          Object.keys(parsed).forEach(function (k) {
+            if (!STATE.folderCache[k] && parsed[k] && parsed[k].data) {
+              STATE.folderCache[k] = { data: parsed[k].data, ts: Math.min(parsed[k].ts || 0, Date.now() - FOLDER_CACHE_FRESH_MS - 1000) };
+            }
+          });
+        }
+      } catch (e) {}
+    }
+
     function invalidateFolderCache(onlyFolderIds) {
       if (!Array.isArray(onlyFolderIds) || !onlyFolderIds.length) {
         STATE.folderCache = {};
+        STATE.pickerCache = {};
         return;
       }
       const idSet = new Set(onlyFolderIds.filter(Boolean));
@@ -1684,9 +2033,72 @@
           if (k.endsWith(':' + fid)) delete STATE.folderCache[k];
         }
       });
+      Object.keys(STATE.pickerCache).forEach(function (k) {
+        for (const fid of idSet) {
+          if (k.endsWith(':' + fid)) delete STATE.pickerCache[k];
+        }
+      });
     }
 
-    // 낙관적 UI: 이동/삭제 시 0ms 만에 화면에서 즉시 항목 제거 (실패 시 원복)
+    function fetchFolderRaw(rootKey, folderId) {
+      const ck = getCacheKey(rootKey, folderId);
+      if (IN_FLIGHT_FOLDERS[ck]) return IN_FLIGHT_FOLDERS[ck];
+      const p = callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' })
+        .then(function (data) {
+          persistFolderCacheEntry(ck, data);
+          return data;
+        })
+        .finally(function () {
+          delete IN_FLIGHT_FOLDERS[ck];
+        });
+      IN_FLIGHT_FOLDERS[ck] = p;
+      return p;
+    }
+
+    function prefetchFolder(rootKey, folderId) {
+      if (!STATE.sessionToken || !STATE.user || !rootKey) return;
+      const rInfo = STATE.user.roots && STATE.user.roots[rootKey];
+      if (!rInfo || !rInfo.folderId) return;
+      const ck = getCacheKey(rootKey, folderId || '');
+      const existing = STATE.folderCache[ck];
+      if (existing && (Date.now() - existing.ts < FOLDER_CACHE_FRESH_MS)) return;
+      if (IN_FLIGHT_FOLDERS[ck]) return;
+      fetchFolderRaw(rootKey, folderId || '').catch(function () {});
+    }
+
+    function schedulePrefetchNeighbors(rootKey, data) {
+      if (prefetchBatchTimer) { clearTimeout(prefetchBatchTimer); prefetchBatchTimer = null; }
+      if (!data) return;
+      const mySeq = loadSeq;
+      prefetchBatchTimer = setTimeout(function () {
+        if (mySeq !== loadSeq) return;
+        const targets = [];
+        const bcs = data.breadcrumbs || [];
+        for (let i = bcs.length - 2; i >= 0; i--) {
+          if (bcs[i] && bcs[i].id) targets.push(bcs[i].id);
+        }
+        const subs = (data.folders || []).slice(0, 8);
+        for (let i = 0; i < subs.length; i++) {
+          if (subs[i] && subs[i].id) targets.push(subs[i].id);
+        }
+        const queue = targets.filter(function (fid) {
+          const ck = getCacheKey(rootKey, fid);
+          const ex = STATE.folderCache[ck];
+          return (!ex || (Date.now() - ex.ts >= FOLDER_CACHE_FRESH_MS)) && !IN_FLIGHT_FOLDERS[ck];
+        });
+        let idx = 0;
+        const CONCURRENCY = 3;
+        function worker() {
+          if (mySeq !== loadSeq || idx >= queue.length) return;
+          const fid = queue[idx++];
+          fetchFolderRaw(rootKey, fid).catch(function () {}).finally(function () {
+            if (mySeq === loadSeq && idx < queue.length) worker();
+          });
+        }
+        for (let c = 0; c < Math.min(CONCURRENCY, queue.length); c++) worker();
+      }, 140);
+    }
+
     function optimisticRemoveItems(itemIds) {
       const idSet = new Set(itemIds);
       const snapshot = {
@@ -1698,36 +2110,134 @@
       STATE.files = STATE.files.filter(function (f) { return !idSet.has(f.id); });
       STATE.allItems = STATE.folders.concat(STATE.files);
       document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
-      // 현재 폴더 캐시도 즉시 최신화
       const ck = getCacheKey(STATE.rootKey, STATE.currentFolderId);
       if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
-        STATE.folderCache[ck].data = Object.assign({}, STATE.folderCache[ck].data, {
+        persistFolderCacheEntry(ck, Object.assign({}, STATE.folderCache[ck].data, {
           folders: STATE.folders.slice(),
           files: STATE.files.slice(),
-        });
-        STATE.folderCache[ck].ts = Date.now();
+        }));
+      }
+      const parentTreeNode = STATE.treeNodes[STATE.currentFolderId];
+      if (parentTreeNode && Array.isArray(parentTreeNode.children)) {
+        parentTreeNode.children = parentTreeNode.children.filter(function (c) { return !idSet.has(c.id); });
       }
       clearSelection();
       renderExplorer();
+      renderFolderTree();
       return function rollback() {
         STATE.folders = snapshot.folders;
         STATE.files = snapshot.files;
         STATE.allItems = snapshot.allItems;
         document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
         renderExplorer();
+        renderFolderTree();
       };
     }
 
+    function optimisticRenameItem(itemId, isFolder, newName) {
+      const snapshot = {
+        folders: STATE.folders.map(function (x) { return Object.assign({}, x); }),
+        files: STATE.files.map(function (x) { return Object.assign({}, x); }),
+      };
+      const targetList = isFolder ? STATE.folders : STATE.files;
+      for (let i = 0; i < targetList.length; i++) {
+        if (targetList[i].id === itemId) {
+          targetList[i] = Object.assign({}, targetList[i], { name: newName, updatedAt: new Date().toISOString() });
+          break;
+        }
+      }
+      STATE.folders.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.files.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.allItems = STATE.folders.concat(STATE.files);
+      const ck = getCacheKey(STATE.rootKey, STATE.currentFolderId);
+      if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
+        persistFolderCacheEntry(ck, Object.assign({}, STATE.folderCache[ck].data, {
+          folders: STATE.folders.slice(),
+          files: STATE.files.slice(),
+        }));
+      }
+      if (isFolder) {
+        if (STATE.treeNodes[itemId]) STATE.treeNodes[itemId].name = newName;
+        const pNode = STATE.treeNodes[STATE.currentFolderId];
+        if (pNode && Array.isArray(pNode.children)) {
+          pNode.children.forEach(function (c) { if (c.id === itemId) c.name = newName; });
+          pNode.children.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        }
+      }
+      renderExplorer();
+      renderFolderTree();
+      return function rollback() {
+        STATE.folders = snapshot.folders;
+        STATE.files = snapshot.files;
+        STATE.allItems = STATE.folders.concat(STATE.files);
+        renderExplorer();
+        renderFolderTree();
+      };
+    }
+
+    function optimisticInsertFolder(folderName) {
+      const tempId = '__tmp_folder_' + Date.now();
+      const tempObj = { id: tempId, name: folderName, isFolder: true, updatedAt: new Date().toISOString() };
+      STATE.folders.push(tempObj);
+      STATE.folders.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.allItems = STATE.folders.concat(STATE.files);
+      document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+      renderExplorer();
+      return {
+        tempId: tempId,
+        commit: function (realId, realName) {
+          for (let i = 0; i < STATE.folders.length; i++) {
+            if (STATE.folders[i].id === tempId) {
+              STATE.folders[i] = Object.assign({}, STATE.folders[i], { id: realId || tempId, name: realName || folderName });
+              break;
+            }
+          }
+          STATE.allItems = STATE.folders.concat(STATE.files);
+          const ck = getCacheKey(STATE.rootKey, STATE.currentFolderId);
+          if (STATE.folderCache[ck] && STATE.folderCache[ck].data) {
+            persistFolderCacheEntry(ck, Object.assign({}, STATE.folderCache[ck].data, {
+              folders: STATE.folders.slice(),
+              files: STATE.files.slice(),
+            }));
+          }
+          const pNode = STATE.treeNodes[STATE.currentFolderId];
+          if (pNode && Array.isArray(pNode.children) && realId) {
+            pNode.children.push({ id: realId, name: realName || folderName });
+            pNode.children.sort(function (a, b) { return naturalCompare(a.name, b.name); });
+            STATE.treeNodes[realId] = { id: realId, name: realName || folderName, rootKey: STATE.rootKey, children: [], loaded: true, loading: false };
+          }
+          renderExplorer();
+          renderFolderTree();
+        },
+        rollback: function () {
+          STATE.folders = STATE.folders.filter(function (f) { return f.id !== tempId; });
+          STATE.allItems = STATE.folders.concat(STATE.files);
+          document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
+          renderExplorer();
+        }
+      };
+    }
+
+    function silentRefreshCurrentFolder() {
+      const rk = STATE.rootKey;
+      const fid = STATE.currentFolderId;
+      const mySeq = loadSeq;
+      startTopProgress();
+      return fetchFolderRaw(rk, fid)
+        .then(function (data) {
+          if (mySeq === loadSeq && STATE.rootKey === rk && STATE.currentFolderId === fid && STATE.selectedIds.size === 0) {
+            applyFolderData(data);
+          }
+        })
+        .catch(function () {})
+        .finally(function () { stopTopProgress(); });
+    }
+
     function prefetchOtherRoots(activeRoot) {
+      hydrateFolderCacheFromSession();
       ['deploy', 'buyer', 'photo'].forEach(function (rk) {
         if (rk === activeRoot) return;
-        const rInfo = STATE.user && STATE.user.roots && STATE.user.roots[rk];
-        if (!rInfo || !rInfo.folderId) return;
-        const ck = getCacheKey(rk, '');
-        if (STATE.folderCache[ck]) return;
-        callApi('listFolder', { rootKey: rk, folderId: '' })
-          .then(function (data) { STATE.folderCache[ck] = { data: data, ts: Date.now() }; })
-          .catch(function () {});
+        prefetchFolder(rk, '');
       });
     }
 
@@ -1736,43 +2246,60 @@
       const seq = ++loadSeq;
       const stage = document.getElementById('explorerStage');
       const ck = getCacheKey(rootKey, folderId);
-      const cached = !forceRefresh && STATE.folderCache[ck];
+      const cached = STATE.folderCache[ck];
+      const hasValidCache = !!(cached && cached.data);
+      const isFresh = hasValidCache && !forceRefresh && (Date.now() - cached.ts < FOLDER_CACHE_FRESH_MS);
 
-      if (cached) {
-        // 0ms instant render from cache
+      if (hasValidCache) {
+        stage.classList.remove('soft-loading');
         applyFolderData(cached.data);
+        schedulePrefetchNeighbors(rootKey, cached.data);
+        if (isFresh) return;
       } else {
-        stage.innerHTML = '<div class="state-box"><div class="spinner"></div><div>폴더를 불러오는 중...</div></div>';
+        if (!STATE.allItems.length && !stage.innerHTML.trim()) {
+          stage.innerHTML = '<div class="skeleton-list"><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div><div class="skeleton-row"></div></div>';
+        } else {
+          stage.classList.add('soft-loading');
+        }
       }
 
+      startTopProgress();
       try {
-        const data = await callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' });
-        STATE.folderCache[ck] = { data: data, ts: Date.now() };
-        if (data.currentFolder && data.currentFolder.id) {
-          STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
-        }
-        // Only re-render if still viewing this folder and no selection is active during background refresh
-        if (seq === loadSeq && (!cached || STATE.selectedIds.size === 0)) {
-          applyFolderData(data);
+        const data = await fetchFolderRaw(rootKey, folderId || '');
+        if (seq === loadSeq) {
+          stage.classList.remove('soft-loading');
+          if (!hasValidCache || STATE.selectedIds.size === 0) {
+            const prevSig = hasValidCache ? buildFolderSignature(STATE.folders, STATE.files) : '';
+            const nextSig = buildFolderSignature(data.folders, data.files);
+            if (!hasValidCache || prevSig !== nextSig || STATE.currentFolderId !== (data.currentFolder && data.currentFolder.id)) {
+              applyFolderData(data);
+            }
+          }
+          schedulePrefetchNeighbors(rootKey, data);
         }
       } catch (err) {
         delete STATE.folderCache[ck];
         if (seq === loadSeq) {
-          STATE.folders = [];
-          STATE.files = [];
-          STATE.allItems = [];
-          STATE.breadcrumbs = [];
-          document.getElementById('itemCountChip').textContent = '0개';
-          renderBreadcrumbs();
-          renderFolderTree();
-          stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+          stage.classList.remove('soft-loading');
+          if (!hasValidCache) {
+            STATE.folders = [];
+            STATE.files = [];
+            STATE.allItems = [];
+            STATE.breadcrumbs = [];
+            document.getElementById('itemCountChip').textContent = '0개';
+            renderBreadcrumbs();
+            renderFolderTree();
+            stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+          }
         }
+      } finally {
+        stopTopProgress();
       }
     }
 
     async function handleSearch() {
       const q = document.getElementById('searchInput').value.trim();
-      if (!q) { invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true); return; }
+      if (!q) { loadFolder(STATE.rootKey, STATE.currentFolderId, false); return; }
       const stage = document.getElementById('explorerStage');
       stage.innerHTML = '<div class="state-box"><div class="spinner"></div><div>"' + escapeHtml(q) + '" 검색 중...</div></div>';
       clearSelection();
@@ -2020,7 +2547,7 @@
         const isLast = idx === STATE.breadcrumbs.length - 1;
         if (idx > 0) html += '<span class="crumb-sep">›</span>';
         html += '<span class="crumb' + (isLast ? ' current' : '') + '" data-folder-id="' + escapeHtml(bc.id) + '" ' +
-          (isLast ? '' : 'onclick="loadFolder(STATE.rootKey, \'' + escapeHtml(bc.id) + '\')" ') +
+          (isLast ? '' : 'onmouseenter="prefetchFolder(STATE.rootKey, \'' + escapeHtml(bc.id) + '\')" onclick="loadFolder(STATE.rootKey, \'' + escapeHtml(bc.id) + '\')" ') +
           'ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(bc.id) + '\')">' +
           escapeHtml(bc.name) + '</span>';
       });
@@ -2103,8 +2630,9 @@
         quickBtns += '<button class="btn btn-sm btn-icon" title="더보기 메뉴" onclick="event.stopPropagation(); openContextMenuAtButton(event, ' + idx + ')">⋮</button>';
 
         const justDone = STATE.justCompletedIds && STATE.justCompletedIds.has(item.id);
+        const hoverPrefetch = item.isFolder ? (' onmouseenter="prefetchFolder(STATE.rootKey, \'' + escapeHtml(item.id) + '\')"') : '';
         html += '<div class="item-row' + (selected ? ' selected' : '') + (cutDim ? ' cut-dim' : '') + (justDone ? ' just-completed' : '') + '" ' +
-          'data-idx="' + idx + '" ' + dragAttrs + ' ' +
+          'data-idx="' + idx + '" ' + dragAttrs + hoverPrefetch + ' ' +
           'onclick="onItemClick(event, ' + idx + ')" ' +
           'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
           'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
@@ -2148,8 +2676,9 @@
           (item.isFolder ? ' ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
 
         const justDone = STATE.justCompletedIds && STATE.justCompletedIds.has(item.id);
+        const hoverPrefetch = item.isFolder ? (' onmouseenter="prefetchFolder(STATE.rootKey, \'' + escapeHtml(item.id) + '\')"') : '';
         html += '<div class="item-card' + (selected ? ' selected' : '') + (cutDim ? ' cut-dim' : '') + (justDone ? ' just-completed' : '') + '" ' +
-          'data-idx="' + idx + '" ' + dragAttrs + ' ' +
+          'data-idx="' + idx + '" ' + dragAttrs + hoverPrefetch + ' ' +
           'onclick="onItemClick(event, ' + idx + ')" ' +
           'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
           'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
@@ -2417,8 +2946,232 @@
       }
     }
 
+
+    /* ================= TOP-RIGHT DOWNLOAD ARROW TRAY (v6.6.0) ================= */
+    const DL_HISTORY_KEY = 'audoc_dl_history_v66';
+    let dlUnseenCount = 0;
+    let dlNativeSettings = { downloadDir: '', askEveryTime: false };
+    let dlAutoCloseTimer = null;
+
+    function loadDownloadHistory() {
+      try {
+        const raw = localStorage.getItem(DL_HISTORY_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+
+    function saveDownloadHistory(list) {
+      try {
+        localStorage.setItem(DL_HISTORY_KEY, JSON.stringify((list || []).slice(0, 20)));
+      } catch (e) {}
+    }
+
+    async function syncNativeDownloadSettings() {
+      const dirText = document.getElementById('dlCurrentDirText');
+      const askLabel = document.getElementById('dlAskEveryLabel');
+      const askChk = document.getElementById('dlAskEveryChk');
+      const changeBtn = document.getElementById('btnChangeDlDir');
+      const openDefBtn = document.getElementById('btnOpenDefaultDlFolder');
+      if (isHybridPcApp() && window.pywebview.api.get_download_settings) {
+        try {
+          const res = await window.pywebview.api.get_download_settings();
+          if (res && res.ok) {
+            dlNativeSettings = { downloadDir: res.downloadDir || '', askEveryTime: !!res.askEveryTime };
+            if (dirText) {
+              dirText.textContent = '📁 저장 위치: ' + (dlNativeSettings.downloadDir || '기본 다운로드 폴더');
+              dirText.title = dlNativeSettings.downloadDir || '';
+            }
+            if (askLabel) askLabel.style.display = 'flex';
+            if (askChk) askChk.checked = dlNativeSettings.askEveryTime;
+            if (changeBtn) changeBtn.style.display = '';
+            if (openDefBtn) openDefBtn.style.display = '';
+          }
+        } catch (e) {}
+      } else {
+        if (dirText) dirText.textContent = '📁 저장 위치: 브라우저 기본 다운로드 폴더 (Ctrl+J)';
+        if (askLabel) askLabel.style.display = 'none';
+        if (changeBtn) changeBtn.style.display = 'none';
+        if (openDefBtn) openDefBtn.style.display = 'none';
+      }
+    }
+
+    async function changeDefaultDownloadDir() {
+      if (!isHybridPcApp() || !window.pywebview.api.choose_default_download_dir) {
+        showToast('웹 브라우저에서는 브라우저 설정에서 기본 다운로드 폴더를 변경할 수 있습니다.');
+        return;
+      }
+      const res = await window.pywebview.api.choose_default_download_dir();
+      if (res && res.ok) {
+        dlNativeSettings.downloadDir = res.downloadDir || '';
+        syncNativeDownloadSettings();
+        showToast('✅ 기본 다운로드 위치 변경: ' + dlNativeSettings.downloadDir);
+      }
+    }
+
+    async function toggleDownloadAskEvery(checked) {
+      if (!isHybridPcApp() || !window.pywebview.api.set_download_ask_mode) return;
+      const res = await window.pywebview.api.set_download_ask_mode(!!checked);
+      if (res && res.ok) {
+        dlNativeSettings.askEveryTime = !!res.askEveryTime;
+        showToast(dlNativeSettings.askEveryTime ? '📁 다운로드 시 매번 저장 위치를 선택합니다.' : '⚡ 지정된 폴더에 바로 저장합니다.');
+      }
+    }
+
+    function openDefaultDownloadFolder() {
+      if (isHybridPcApp() && window.pywebview.api.open_path_in_explorer) {
+        window.pywebview.api.open_path_in_explorer(dlNativeSettings.downloadDir || '');
+      } else {
+        showToast('💡 브라우저에서 Ctrl + J 를 누르면 다운로드 폴더를 바로 열 수 있습니다.');
+      }
+    }
+
+    function openDownloadedItemFolder(pathStr) {
+      if (isHybridPcApp() && window.pywebview.api.open_path_in_explorer) {
+        window.pywebview.api.open_path_in_explorer(pathStr || dlNativeSettings.downloadDir || '');
+      } else {
+        showToast('💡 브라우저 다운로드 목록(Ctrl + J)에서 "폴더 열기"를 눌러 확인하세요.');
+      }
+    }
+
+    function openDownloadedItemFile(pathStr) {
+      if (isHybridPcApp() && window.pywebview.api.open_file_native && pathStr) {
+        window.pywebview.api.open_file_native(pathStr).then(function (r) {
+          if (!r || !r.ok) showToast((r && r.error) || '파일을 열 수 없습니다.');
+        });
+      } else {
+        openDownloadedItemFolder(pathStr);
+      }
+    }
+
+    function recordDownloadEntry(entry) {
+      const list = loadDownloadHistory();
+      const item = {
+        id: 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: entry.name || '다운로드 항목',
+        isFolder: !!entry.isFolder,
+        savedPath: entry.savedPath || '',
+        destDir: entry.destDir || (isHybridPcApp() ? (dlNativeSettings.downloadDir || '다운로드 폴더') : '브라우저 다운로드 폴더'),
+        sizeText: entry.sizeText || '',
+        timeText: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+      };
+      list.unshift(item);
+      saveDownloadHistory(list);
+      dlUnseenCount++;
+      updateDownloadTrayUI(true);
+    }
+
+    function updateDownloadTrayUI(pulseNew) {
+      const btn = document.getElementById('btnDownloadsTray');
+      const badge = document.getElementById('dlTrayBadge');
+      const listEl = document.getElementById('dlPopList');
+      if (badge) {
+        badge.textContent = dlUnseenCount > 9 ? '9+' : String(dlUnseenCount);
+        badge.classList.toggle('show', dlUnseenCount > 0);
+      }
+      if (btn) {
+        btn.classList.toggle('has-new', dlUnseenCount > 0);
+        if (pulseNew) {
+          btn.classList.remove('bounce');
+          void btn.offsetWidth;
+          btn.classList.add('bounce');
+          // 완료 즉시 윈도우/크롬처럼 드롭다운을 3.8초간 살짝 보여줘서 저장 위치 바로 확인!
+          const pop = document.getElementById('downloadsPopover');
+          if (pop) {
+            pop.classList.add('open');
+            if (dlAutoCloseTimer) clearTimeout(dlAutoCloseTimer);
+            dlAutoCloseTimer = setTimeout(function () {
+              pop.classList.remove('open');
+            }, 4200);
+          }
+        }
+      }
+      if (!listEl) return;
+      const list = loadDownloadHistory();
+      if (!list.length) {
+        listEl.innerHTML = '<div class="dl-pop-empty">최근 다운로드 기록이 없습니다.</div>';
+        return;
+      }
+      const isPc = isHybridPcApp();
+      listEl.innerHTML = list.map(function (it) {
+        const safePath = escapeHtml(it.savedPath || it.destDir || '').replace(/'/g, '&#39;');
+        const locText = it.destDir || '다운로드 폴더';
+        return '<div class="dl-pop-item">' +
+          '<div class="dl-pop-ico">' + (it.isFolder ? '📁' : '📄') + '</div>' +
+          '<div class="dl-pop-info">' +
+            '<div class="dl-pop-name" title="' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</div>' +
+            '<div class="dl-pop-meta" title="' + escapeHtml(it.savedPath || locText) + '">' + escapeHtml(locText) + (it.sizeText ? (' · ' + escapeHtml(it.sizeText)) : '') + ' · ' + escapeHtml(it.timeText || '') + '</div>' +
+          '</div>' +
+          '<div class="dl-pop-actions">' +
+            '<button type="button" class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:11.5px;" title="저장된 폴더 열기" onclick="openDownloadedItemFolder(\'' + safePath + '\')">📂 폴더</button>' +
+            (isPc && it.savedPath && !it.isFolder
+              ? '<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:11.5px;" title="파일 바로 열기" onclick="openDownloadedItemFile(\'' + safePath + '\')">열기</button>'
+              : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function toggleDownloadsPopover(e) {
+      if (e) e.stopPropagation();
+      const pop = document.getElementById('downloadsPopover');
+      if (!pop) return;
+      if (dlAutoCloseTimer) { clearTimeout(dlAutoCloseTimer); dlAutoCloseTimer = null; }
+      const willOpen = !pop.classList.contains('open');
+      pop.classList.toggle('open', willOpen);
+      if (willOpen) {
+        dlUnseenCount = 0;
+        syncNativeDownloadSettings();
+        updateDownloadTrayUI(false);
+      }
+    }
+
+    function clearDownloadHistory() {
+      saveDownloadHistory([]);
+      dlUnseenCount = 0;
+      updateDownloadTrayUI(false);
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#dlTrayWrap')) {
+        const pop = document.getElementById('downloadsPopover');
+        if (pop) pop.classList.remove('open');
+      }
+    });
+
     async function triggerDirectDownload(item) {
       if (!item || item.isFolder) return;
+      // 하이브리드 PC 앱에서는 지정된 폴더(또는 선택 폴더)에 직접 저장하고 상단 ⬇️ 트레이에 정확한 경로 기록!
+      if (isHybridPcApp() && window.pywebview.api.download_files_to_pc) {
+        const btnTray = document.getElementById('btnDownloadsTray');
+        if (btnTray) btnTray.classList.add('downloading');
+        startTopProgress();
+        showToast('⬇️ "' + item.name + '" 다운로드 중...');
+        try {
+          const res = await window.pywebview.api.download_files_to_pc(
+            STATE.sessionToken,
+            [{ id: item.id, name: item.name, isFolder: false }],
+            false
+          );
+          if (res && res.cancelled) return;
+          if (res && res.ok) {
+            recordDownloadEntry({
+              name: item.name,
+              isFolder: false,
+              savedPath: res.savedPath || '',
+              destDir: res.destDir || dlNativeSettings.downloadDir,
+              sizeText: item.size ? formatBytes(item.size) : ''
+            });
+            showToast('✅ "' + item.name + '" 저장 완료! (상단 ⬇️ 다운로드에서 폴더 열기)');
+            return;
+          }
+        } catch (err) {
+          // 폴백 진행
+        } finally {
+          if (btnTray) btnTray.classList.remove('downloading');
+          stopTopProgress();
+        }
+      }
       if (item.downloadUrl) {
         const a = document.createElement('a');
         a.href = item.downloadUrl;
@@ -2427,6 +3180,13 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        recordDownloadEntry({
+          name: item.name,
+          isFolder: false,
+          savedPath: '',
+          destDir: '브라우저 기본 다운로드 폴더',
+          sizeText: item.size ? formatBytes(item.size) : ''
+        });
         return;
       }
       showToast('📥 "' + item.name + '" 보안 다운로드 준비 중...');
@@ -2486,7 +3246,15 @@
         closeModal('transferProgressModal');
         if (res && res.cancelled) return;
         if (res && res.ok) {
-          showToast('✅ "' + res.destDir + '"에 ' + (res.okCount || 0) + '개 파일 원본 그대로 저장 완료!');
+          const firstLabel = items.length === 1 ? items[0].name : (items[0].name + ' 외 ' + (items.length - 1) + '건');
+          recordDownloadEntry({
+            name: firstLabel,
+            isFolder: true,
+            savedPath: (res.topPaths && res.topPaths[0]) || res.destDir || '',
+            destDir: res.destDir || '',
+            sizeText: (res.okCount || 0) + '개 파일'
+          });
+          showToast('✅ "' + res.destDir + '"에 ' + (res.okCount || 0) + '개 파일 저장 완료! (상단 ⬇️에서 폴더 열기)');
         } else {
           showToast('PC 저장 실패: ' + ((res && res.error) || '알 수 없는 오류'));
         }
@@ -2551,9 +3319,31 @@
       promptOrStartFolderDownload([item]);
     }
 
-    function handleBatchDownloadFilesOnly() {
+    async function handleBatchDownloadFilesOnly() {
       const files = getSelectedItems().filter(function (it) { return !it.isFolder; });
       if (!files.length) { showToast('다운로드할 파일을 선택해 주세요.'); return; }
+      if (isHybridPcApp() && window.pywebview.api.download_files_to_pc) {
+        const payload = files.map(function (f) { return { id: f.id, name: f.name, isFolder: false }; });
+        openTransferProgress('⬇️ ' + files.length + '개 파일 초고속 다운로드', '파일을 저장하고 있습니다...');
+        try {
+          const res = await window.pywebview.api.download_files_to_pc(STATE.sessionToken, payload, false);
+          closeModal('transferProgressModal');
+          if (res && res.cancelled) return;
+          if (res && res.ok) {
+            recordDownloadEntry({
+              name: files[0].name + (files.length > 1 ? (' 외 ' + (files.length - 1) + '개') : ''),
+              isFolder: false,
+              savedPath: res.savedPath || res.destDir || '',
+              destDir: res.destDir || dlNativeSettings.downloadDir,
+              sizeText: (res.okCount || files.length) + '개 파일'
+            });
+            showToast('✅ ' + (res.okCount || files.length) + '개 파일 저장 완료! (상단 ⬇️에서 폴더 열기)');
+            return;
+          }
+        } catch (err) {
+          closeModal('transferProgressModal');
+        }
+      }
       files.forEach(function (f, i) {
         setTimeout(function () { triggerDirectDownload(f); }, i * 320);
       });
@@ -2967,7 +3757,7 @@
         });
         closeModal('editorModal');
         showToast('파일이 저장되었습니다.');
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]); silentRefreshCurrentFolder();
       } catch (err) {
         showToast('저장 실패: ' + err.message);
       } finally {
@@ -2980,12 +3770,18 @@
     async function handleNewFolder() {
       const name = prompt('새 폴더 이름을 입력하세요:');
       if (!name || !name.trim()) return;
+      const trimmed = name.trim();
+      const opt = optimisticInsertFolder(trimmed);
+      startTopProgress();
       try {
-        await callApi('createFolder', { parentId: STATE.currentFolderId, folderName: name.trim() });
-        showToast('새 폴더가 생성되었습니다.');
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        const res = await callApi('createFolder', { parentId: STATE.currentFolderId, folderName: trimmed });
+        opt.commit(res && res.folder ? res.folder.id : null, res && res.folder ? res.folder.name : trimmed);
+        showToast('✅ 새 폴더가 생성되었습니다.');
       } catch (err) {
+        opt.rollback();
         showToast('폴더 생성 실패: ' + err.message);
+      } finally {
+        stopTopProgress();
       }
     }
 
@@ -3029,7 +3825,7 @@
       }
       if (okCount > 0) {
         showToast(okCount + '개 파일이 업로드되었습니다.');
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]); silentRefreshCurrentFolder();
       }
     }
 
@@ -3051,7 +3847,7 @@
           replaceFileId: STATE.replaceTargetFileId
         });
         showToast('파일이 새 버전으로 교체되었습니다.');
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]); silentRefreshCurrentFolder();
       } catch (err) {
         showToast('파일 교체 실패: ' + err.message);
       } finally {
@@ -3167,16 +3963,16 @@
         STATE.pendingReviewTargets = [];
         clearSelection();
         showToast('✅ ' + okCount + '개 폴더 검토완료 제출이 완료되었습니다.');
-        invalidateFolderCache();
-        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]);
+        silentRefreshCurrentFolder();
       } catch (err) {
         showToast('검토완료 제출 실패: ' + err.message);
         if (String(err.message || '').indexOf('이미 서류 생성이 완료') !== -1) {
           closeModal('reviewSubmitModal');
           STATE.pendingReviewTargets = [];
           clearSelection();
-          invalidateFolderCache();
-          loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+          invalidateFolderCache([STATE.currentFolderId]);
+          silentRefreshCurrentFolder();
         }
       } finally {
         btn.disabled = false;
@@ -3253,8 +4049,8 @@
         STATE.pendingReviewCancelTargets = [];
         clearSelection();
         showToast('↩️ ' + okCount + '개 폴더의 검토완료 제출이 취소되었습니다.');
-        invalidateFolderCache();
-        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]);
+        silentRefreshCurrentFolder();
       } catch (err) {
         showToast('제출 취소 실패: ' + err.message);
       } finally {
@@ -3269,12 +4065,17 @@
       const item = items[0];
       const newName = prompt('새 이름을 입력하세요:', item.name);
       if (!newName || !newName.trim() || newName.trim() === item.name) return;
+      const trimmed = newName.trim();
+      const rollback = optimisticRenameItem(item.id, !!item.isFolder, trimmed);
+      startTopProgress();
       try {
-        await callApi('renameItem', { itemId: item.id, isFolder: !!item.isFolder, newName: newName.trim() });
-        showToast('이름이 변경되었습니다.');
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        await callApi('renameItem', { itemId: item.id, isFolder: !!item.isFolder, newName: trimmed });
+        showToast('✅ 이름이 변경되었습니다.');
       } catch (err) {
+        rollback();
         showToast('이름 변경 실패: ' + err.message);
+      } finally {
+        stopTopProgress();
       }
     }
 
@@ -3445,6 +4246,9 @@
       document.getElementById('clipboardText').textContent =
         (isCut ? '✂️ ' : '📋 ') + STATE.clipboard.items.length + '개 항목 ' + (isCut ? '이동 대기 중' : '복사됨');
       document.getElementById('btnPasteHere').style.display = STATE.canEdit ? '' : 'none';
+      const multiBtn = document.getElementById('btnPasteMulti');
+      const hasWritableRoot = STATE.user && Object.keys(STATE.user.roots || {}).some(function (k) { return STATE.user.roots[k].canEdit; });
+      if (multiBtn) multiBtn.style.display = (!isCut && hasWritableRoot) ? '' : 'none';
       bar.classList.add('active');
     }
 
@@ -3459,34 +4263,170 @@
         const data = await callApi(action, { items: items, targetFolderId: STATE.currentFolderId });
         if (isCut) STATE.clipboard = null;
         renderClipboardBar();
-        showToast((isCut ? (data.movedCount || items.length) + '개 이동 완료!' : (data.copiedCount || items.length) + '개 복사 완료!'));
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        showToast((isCut ? '✅ ' + (data.movedCount || items.length) + '개 이동 완료!' : '✅ ' + (data.copiedCount || items.length) + '개 복사 완료!'));
+        invalidateFolderCache([STATE.currentFolderId]);
+        silentRefreshCurrentFolder();
       } catch (err) {
         showToast((isCut ? '이동' : '복사') + ' 실패: ' + err.message);
       }
     }
 
-    /* ================= DESTINATION FOLDER PICKER MODAL ================= */
-    function openFolderPicker(mode) {
-      const items = getSelectedItems();
+    /* ================= DESTINATION FOLDER PICKER MODAL (v6.6.0 CamPro Multi-Folder Copy) ================= */
+    function openMultiPasteFromClipboard() {
+      if (!STATE.clipboard || !STATE.clipboard.items || !STATE.clipboard.items.length) return;
+      openFolderPicker('copy', STATE.clipboard.items);
+    }
+
+    function openFolderPicker(mode, overrideItems) {
+      const items = Array.isArray(overrideItems) && overrideItems.length ? overrideItems : getSelectedItems();
       if (!items.length) return;
       const editableRoots = Object.keys(STATE.user.roots || {}).filter(function (k) {
         return STATE.user.roots[k].canEdit;
       });
       if (!editableRoots.length) { showToast('이동/복사할 수 있는 쓰기 가능 폴더가 없습니다.'); return; }
 
+      const isCopy = mode === 'copy';
       STATE.picker.mode = mode;
       STATE.picker.items = items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; });
       STATE.picker.rootKey = editableRoots.indexOf(STATE.rootKey) !== -1 ? STATE.rootKey : editableRoots[0];
+      STATE.picker.selectedTargets = {};
 
       document.getElementById('pickerTitle').textContent =
-        (mode === 'move' ? '📁 이동할 대상 폴더 선택 (' : '📑 복사할 대상 폴더 선택 (') + items.length + '개)';
-      document.getElementById('btnPickerConfirm').textContent =
-        mode === 'move' ? ('여기로 ' + items.length + '개 이동') : ('여기로 ' + items.length + '개 복사');
+        isCopy
+          ? ('📑 여러 폴더 동시 복사 · 대상 선택 (' + items.length + '개 항목)')
+          : ('📁 이동할 대상 폴더 선택 (' + items.length + '개 항목)');
 
+      const selAllBtn = document.getElementById('btnPickerSelectAll');
+      const addCurrBtn = document.getElementById('btnPickerAddCurrent');
+      if (selAllBtn) selAllBtn.style.display = isCopy ? '' : 'none';
+      if (addCurrBtn) addCurrBtn.style.display = isCopy ? '' : 'none';
+
+      renderPickerSelectedTray();
+      updatePickerConfirmButton();
       renderPickerRoots(editableRoots);
       openModal('pickerModal');
-      loadPickerFolder(STATE.picker.rootKey, '');
+      const startFolderId = (STATE.picker.rootKey === STATE.rootKey && STATE.currentFolderId) ? STATE.currentFolderId : '';
+      loadPickerFolder(STATE.picker.rootKey, startFolderId);
+    }
+
+    function updatePickerConfirmButton() {
+      const btn = document.getElementById('btnPickerConfirm');
+      if (!btn) return;
+      const itemCount = STATE.picker.items.length;
+      if (STATE.picker.mode === 'move') {
+        btn.textContent = '여기로 ' + itemCount + '개 이동';
+        return;
+      }
+      const targetIds = Object.keys(STATE.picker.selectedTargets || {});
+      if (targetIds.length > 0) {
+        btn.textContent = '📑 선택한 ' + targetIds.length + '개 폴더에 동시 복사 (' + itemCount + '개)';
+      } else {
+        btn.textContent = '📑 현재 폴더에 ' + itemCount + '개 복사';
+      }
+    }
+
+    function renderPickerSelectedTray() {
+      const tray = document.getElementById('pickerSelectedTray');
+      if (!tray) return;
+      if (STATE.picker.mode !== 'copy') {
+        tray.style.display = 'none';
+        tray.innerHTML = '';
+        return;
+      }
+      const targets = Object.values(STATE.picker.selectedTargets || {});
+      if (!targets.length) {
+        tray.style.display = '';
+        tray.innerHTML = '<div style="font-size:12px;color:#1e40af;">💡 <b>CamPro 다중 복붙</b>: 여러 폴더의 체크박스를 선택하면 한 번에 동시에 복사됩니다. (다른 상위 폴더로 이동해도 선택이 유지됩니다)</div>';
+        return;
+      }
+      let html = '<div class="picker-tray-head">' +
+        '<span>✅ 선택된 대상 폴더 ' + targets.length + '곳</span>' +
+        '<button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="clearPickerSelectedTargets()">전체 해제</button>' +
+        '</div><div class="picker-tray-chips">';
+      targets.forEach(function (t) {
+        html += '<span class="picker-chip" title="' + escapeHtml(t.pathLabel || t.name) + '">' +
+          '<span class="picker-chip-txt">📁 ' + escapeHtml(t.pathLabel || t.name) + '</span>' +
+          '<button type="button" class="picker-chip-x" onclick="removePickerTarget(\'' + escapeHtml(t.id) + '\')">✕</button>' +
+          '</span>';
+      });
+      html += '</div>';
+      tray.style.display = '';
+      tray.innerHTML = html;
+    }
+
+    function togglePickerTarget(folderId, folderName) {
+      if (STATE.picker.mode !== 'copy' || !folderId) return;
+      if (STATE.picker.selectedTargets[folderId]) {
+        delete STATE.picker.selectedTargets[folderId];
+      } else {
+        const parentTrail = (STATE.picker.breadcrumbs || []).slice(-1).map(function (b) { return b.name; }).join('/');
+        const pathLabel = parentTrail ? (parentTrail + ' › ' + folderName) : folderName;
+        STATE.picker.selectedTargets[folderId] = {
+          id: folderId,
+          name: folderName,
+          pathLabel: pathLabel,
+          rootKey: STATE.picker.rootKey
+        };
+      }
+      renderPickerSelectedTray();
+      renderPickerList();
+      updatePickerConfirmButton();
+    }
+
+    function removePickerTarget(folderId) {
+      if (STATE.picker.selectedTargets && STATE.picker.selectedTargets[folderId]) {
+        delete STATE.picker.selectedTargets[folderId];
+      }
+      renderPickerSelectedTray();
+      renderPickerList();
+      updatePickerConfirmButton();
+    }
+
+    function clearPickerSelectedTargets() {
+      STATE.picker.selectedTargets = {};
+      renderPickerSelectedTray();
+      renderPickerList();
+      updatePickerConfirmButton();
+    }
+
+    function addCurrentPickerFolderAsTarget() {
+      if (STATE.picker.mode !== 'copy' || !STATE.picker.folderId) return;
+      const bcs = STATE.picker.breadcrumbs || [];
+      const currName = bcs.length ? bcs[bcs.length - 1].name : '현재 폴더';
+      const pathLabel = bcs.slice(-2).map(function (b) { return b.name; }).join(' › ') || currName;
+      STATE.picker.selectedTargets[STATE.picker.folderId] = {
+        id: STATE.picker.folderId,
+        name: currName,
+        pathLabel: pathLabel,
+        rootKey: STATE.picker.rootKey
+      };
+      renderPickerSelectedTray();
+      updatePickerConfirmButton();
+      showToast('📁 "' + currName + '" 폴더를 대상에 담았습니다.');
+    }
+
+    function togglePickerSelectAllVisible() {
+      if (STATE.picker.mode !== 'copy') return;
+      const movingIds = new Set(STATE.picker.items.filter(function (x) { return x.isFolder; }).map(function (x) { return x.id; }));
+      const available = (STATE.picker.folders || []).filter(function (f) { return !movingIds.has(f.id); });
+      if (!available.length) return;
+      const allChecked = available.every(function (f) { return !!STATE.picker.selectedTargets[f.id]; });
+      const parentTrail = (STATE.picker.breadcrumbs || []).slice(-1).map(function (b) { return b.name; }).join('/');
+      available.forEach(function (f) {
+        if (allChecked) {
+          delete STATE.picker.selectedTargets[f.id];
+        } else {
+          STATE.picker.selectedTargets[f.id] = {
+            id: f.id,
+            name: f.name,
+            pathLabel: parentTrail ? (parentTrail + ' › ' + f.name) : f.name,
+            rootKey: STATE.picker.rootKey
+          };
+        }
+      });
+      renderPickerSelectedTray();
+      renderPickerList();
+      updatePickerConfirmButton();
     }
 
     function renderPickerRoots(editableRoots) {
@@ -3506,18 +4446,50 @@
       loadPickerFolder(rootKey, '');
     }
 
-    async function loadPickerFolder(rootKey, folderId) {
+    function applyPickerFolderData(data) {
+      STATE.picker.folderId = data.currentFolder ? data.currentFolder.id : '';
+      STATE.picker.breadcrumbs = data.breadcrumbs || [];
+      STATE.picker.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      renderPickerCrumbs();
+      renderPickerList();
+    }
+
+    function prefetchPickerFolder(rootKey, folderId) {
+      const pk = getCacheKey(rootKey, folderId || '');
+      if (STATE.pickerCache[pk] || STATE.folderCache[pk]) return;
+      callApi('listSubfoldersForPicker', { rootKey: rootKey, folderId: folderId || '' })
+        .then(function (data) { STATE.pickerCache[pk] = { data: data, ts: Date.now() }; })
+        .catch(function () {});
+    }
+
+    async function loadPickerFolder(rootKey, folderId, forceRefresh) {
       const list = document.getElementById('pickerList');
-      list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);">불러오는 중...</div>';
+      const pk = getCacheKey(rootKey, folderId || '');
+      const cached = !forceRefresh && (STATE.pickerCache[pk] || STATE.folderCache[pk]);
+      if (cached && cached.data) {
+        applyPickerFolderData(cached.data);
+        if (Date.now() - cached.ts < FOLDER_CACHE_FRESH_MS) return;
+      } else {
+        list.style.opacity = '0.6';
+      }
+      startTopProgress();
       try {
         const data = await callApi('listSubfoldersForPicker', { rootKey: rootKey, folderId: folderId || '' });
-        STATE.picker.folderId = data.currentFolder ? data.currentFolder.id : '';
-        STATE.picker.breadcrumbs = data.breadcrumbs || [];
-        STATE.picker.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
-        renderPickerCrumbs();
-        renderPickerList();
+        STATE.pickerCache[pk] = { data: data, ts: Date.now() };
+        if (data.currentFolder && data.currentFolder.id) {
+          STATE.pickerCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
+        }
+        list.style.opacity = '';
+        if (STATE.picker.rootKey === rootKey) {
+          applyPickerFolderData(data);
+        }
       } catch (err) {
-        list.innerHTML = '<div style="padding:20px;color:#b91c1c;">' + escapeHtml(err.message) + '</div>';
+        list.style.opacity = '';
+        if (!cached) {
+          list.innerHTML = '<div style="padding:20px;color:#b91c1c;">' + escapeHtml(err.message) + '</div>';
+        }
+      } finally {
+        stopTopProgress();
       }
     }
 
@@ -3527,62 +4499,120 @@
         const isLast = idx === STATE.picker.breadcrumbs.length - 1;
         return (idx > 0 ? '<span class="crumb-sep">›</span>' : '') +
           '<span class="crumb' + (isLast ? ' current' : '') + '" ' +
-          (isLast ? '' : 'onclick="loadPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(bc.id) + '\')"') + '>' +
+          (isLast ? '' : 'onmouseenter="prefetchPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(bc.id) + '\')" onclick="loadPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(bc.id) + '\')"') + '>' +
           escapeHtml(bc.name) + '</span>';
       }).join('');
     }
 
     function renderPickerList() {
       const list = document.getElementById('pickerList');
+      const isCopy = STATE.picker.mode === 'copy';
       const movingIds = new Set(STATE.picker.items.filter(function (x) { return x.isFolder; }).map(function (x) { return x.id; }));
       const available = STATE.picker.folders.filter(function (f) { return !movingIds.has(f.id); });
       if (!available.length) {
         list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);font-size:13px;">하위 폴더가 없습니다. 현재 위치에 바로 저장할 수 있습니다.</div>';
         return;
       }
-      list.innerHTML = available.map(function (f) {
-        return '<div class="picker-row" onclick="loadPickerFolder(STATE.picker.rootKey, \'' + escapeHtml(f.id) + '\')">' +
-          '<span>📁 ' + escapeHtml(f.name) + '</span><span style="color:var(--muted);font-size:12px;">열기 ›</span></div>';
-      }).join('');
+      if (isCopy) {
+        list.innerHTML = available.map(function (f) {
+          const checked = !!STATE.picker.selectedTargets[f.id];
+          const safeId = escapeHtml(f.id);
+          const safeNameAttr = escapeHtml(f.name).replace(/'/g, '&#39;');
+          return '<div class="picker-row' + (checked ? ' checked' : '') + '" ' +
+            'onmouseenter="prefetchPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')" ' +
+            'onclick="togglePickerTarget(\'' + safeId + '\', \'' + safeNameAttr + '\')" ' +
+            'ondblclick="event.stopPropagation(); loadPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')">' +
+            '<div class="picker-row-left">' +
+              '<span class="chk' + (checked ? ' checked' : '') + '"></span>' +
+              '<span class="picker-row-name">📁 ' + escapeHtml(f.name) + '</span>' +
+            '</div>' +
+            '<button type="button" class="picker-open-btn" onclick="event.stopPropagation(); loadPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')">열기 ›</button>' +
+            '</div>';
+        }).join('');
+      } else {
+        list.innerHTML = available.map(function (f) {
+          const safeId = escapeHtml(f.id);
+          return '<div class="picker-row" onmouseenter="prefetchPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')" onclick="loadPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')">' +
+            '<span>📁 ' + escapeHtml(f.name) + '</span><span style="color:var(--muted);font-size:12px;">열기 ›</span></div>';
+        }).join('');
+      }
     }
 
     async function handlePickerNewFolder() {
       const name = prompt('현재 위치에 만들 새 폴더 이름:');
       if (!name || !name.trim()) return;
+      startTopProgress();
       try {
         await callApi('createFolder', { parentId: STATE.picker.folderId, folderName: name.trim() });
-        loadPickerFolder(STATE.picker.rootKey, STATE.picker.folderId);
+        invalidateFolderCache([STATE.picker.folderId]);
+        loadPickerFolder(STATE.picker.rootKey, STATE.picker.folderId, true);
       } catch (err) {
         showToast('폴더 생성 실패: ' + err.message);
+      } finally {
+        stopTopProgress();
       }
     }
 
     async function handlePickerConfirm() {
       const btn = document.getElementById('btnPickerConfirm');
       const isMove = STATE.picker.mode === 'move';
+      const pickedItems = STATE.picker.items.slice();
+      const selectedTargetIds = isMove ? [] : Object.keys(STATE.picker.selectedTargets || {});
+      const targetIds = (!isMove && selectedTargetIds.length > 0) ? selectedTargetIds : [STATE.picker.folderId];
+
       btn.disabled = true;
       btn.textContent = isMove ? '이동 중...' : '복사 중...';
-      const pickedItems = STATE.picker.items.slice();
-      const destId = STATE.picker.folderId;
       closeModal('pickerModal');
       btn.disabled = false;
+
       const rollback = isMove ? optimisticRemoveItems(pickedItems.map(function (it) { return it.id; })) : null;
       if (!isMove) clearSelection();
-      showToast('⚡ ' + pickedItems.length + '개 항목 ' + (isMove ? '이동 중...' : '고속 복사 중...'));
+
+      startTopProgress();
       try {
-        const action = isMove ? 'batchMoveItems' : 'batchCopyItems';
-        const data = await callApi(action, {
-          items: pickedItems,
-          targetFolderId: destId
-        });
-        showToast(isMove ? ('✅ ' + (data.movedCount || pickedItems.length) + '개 이동 완료!') : ('✅ ' + (data.copiedCount || pickedItems.length) + '개 복사 완료!'));
-        invalidateFolderCache([destId]);
-        if (!isMove && destId === STATE.currentFolderId) {
-          loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        if (isMove) {
+          showToast('⚡ ' + pickedItems.length + '개 항목 이동 중...');
+          const data = await callApi('batchMoveItems', { items: pickedItems, targetFolderId: targetIds[0] });
+          showToast('✅ ' + (data.movedCount || pickedItems.length) + '개 이동 완료!');
+          invalidateFolderCache([targetIds[0], STATE.currentFolderId]);
+        } else if (targetIds.length > 1) {
+          showToast('⚡ ' + pickedItems.length + '개 항목 → ' + targetIds.length + '개 폴더 동시 복사 중...');
+          let totalCopied = 0;
+          try {
+            const data = await callApi('batchCopyToMultipleFolders', {
+              items: pickedItems,
+              targetFolderIds: targetIds
+            });
+            totalCopied = data.copiedCount || (pickedItems.length * targetIds.length);
+          } catch (multiErr) {
+            if (String(multiErr.message || '').indexOf('지원하지 않는') !== -1) {
+              const results = await Promise.all(targetIds.map(function (tid) {
+                return callApi('batchCopyItems', { items: pickedItems, targetFolderId: tid });
+              }));
+              results.forEach(function (r) { totalCopied += (r && r.copiedCount) || pickedItems.length; });
+            } else {
+              throw multiErr;
+            }
+          }
+          showToast('✅ ' + targetIds.length + '개 폴더에 총 ' + totalCopied + '건 동시 복사 완료!');
+          invalidateFolderCache(targetIds);
+          if (targetIds.indexOf(STATE.currentFolderId) !== -1) {
+            silentRefreshCurrentFolder();
+          }
+        } else {
+          showToast('⚡ ' + pickedItems.length + '개 항목 고속 복사 중...');
+          const data = await callApi('batchCopyItems', { items: pickedItems, targetFolderId: targetIds[0] });
+          showToast('✅ ' + (data.copiedCount || pickedItems.length) + '개 복사 완료!');
+          invalidateFolderCache([targetIds[0]]);
+          if (targetIds[0] === STATE.currentFolderId) {
+            silentRefreshCurrentFolder();
+          }
         }
       } catch (err) {
         if (rollback) rollback();
         showToast((isMove ? '이동' : '복사') + ' 실패: ' + err.message);
+      } finally {
+        stopTopProgress();
       }
     }
 
@@ -3698,7 +4728,7 @@
         rows.push({ label: '📁 다른 폴더로 이동...', fn: function () { openFolderPicker('move'); } });
       }
       if (hasWritableRoot) {
-        rows.push({ label: '📑 다른 폴더로 복사...', fn: function () { openFolderPicker('copy'); } });
+        rows.push({ label: '📑 여러 폴더에 동시 복사...', fn: function () { openFolderPicker('copy'); } });
       }
       if (STATE.canEdit) {
         rows.push({ divider: true });
@@ -3887,6 +4917,7 @@
         html += '<div class="tree-node-row' + (isCurrent ? ' active' : '') + '" ' +
           'data-tree-id="' + escapeHtml(folderId) + '" ' +
           'title="' + escapeHtml(node.name) + '" ' +
+          'onmouseenter="prefetchFolder(\'' + escapeHtml(rk) + '\', \'' + escapeHtml(folderId) + '\')" ' +
           'onclick="loadFolder(\'' + escapeHtml(rk) + '\', \'' + escapeHtml(folderId) + '\')" ' +
           'ondragover="onTreeFolderDragOver(event, \'' + escapeHtml(folderId) + '\', \'' + escapeHtml(rk) + '\')" ' +
           'ondragleave="onTreeFolderDragLeave(event)" ' +
@@ -4210,8 +5241,8 @@
       }
       if (okCount > 0) {
         showToast('"' + (targetFolderName || '선택 폴더') + '"에 ' + okCount + '개 파일이 업로드되었습니다.');
-        invalidateFolderCache();
-        loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        invalidateFolderCache([STATE.currentFolderId]);
+        silentRefreshCurrentFolder();
       }
     }
 
@@ -4440,7 +5471,7 @@
         if (STATE.selectedIds.size === 1 && STATE.canEdit) { e.preventDefault(); handleRenameSelected(); }
       } else if (e.key === 'Delete') {
         if (STATE.selectedIds.size && STATE.canEdit) { e.preventDefault(); handleBatchDelete(); }
-      } else if (e.key === 'Backspace') {
+      } else if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowUp')) {
         if (STATE.breadcrumbs.length > 1) { e.preventDefault(); goUpFolder(); }
       } else if (e.key === 'Escape') {
         closeContextMenu();
@@ -4540,7 +5571,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.5.4';
+      const APP_VERSION = '6.6.0';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
@@ -4681,8 +5712,11 @@
       window.addEventListener('pywebviewready', function () {
         const badge = document.getElementById('appVersionBadge');
         if (badge) badge.textContent = 'PC v' + APP_VERSION;
+        syncNativeDownloadSettings();
+        updateDownloadTrayUI(false);
         setTimeout(function () { window.checkPcExePatch(false); }, 1800);
       });
+      setTimeout(function () { syncNativeDownloadSettings(); updateDownloadTrayUI(false); }, 500);
 
       // 앱 시작 직후 및 창 복귀 시 자동 최신버전 확인
       setTimeout(function () {
