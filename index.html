@@ -1618,13 +1618,44 @@
       document.getElementById('userEmailText').textContent = STATE.user.email || '';
       updateViewToggleButton();
       updateTreeToggleButton();
-      switchRoot('photo');
-      prefetchOtherRoots('photo');
+      const firstRoot = syncRootTabsVisibility();
+      switchRoot(firstRoot);
+      prefetchOtherRoots(firstRoot);
       scheduleSilentSync();
+    }
+
+    function syncRootTabsVisibility() {
+      const roots = (STATE.user && STATE.user.roots) || {};
+      const order = ['deploy', 'buyer', 'photo'];
+      const visible = [];
+      const tabIcons = { deploy: '📦', buyer: '🏢', photo: '📸' };
+      document.querySelectorAll('.root-tab').forEach(function (el) {
+        const rk = el.getAttribute('data-root');
+        const info = roots[rk];
+        const isHidden = !!(info && info.hidden);
+        el.style.display = isHidden ? 'none' : '';
+        const titleEl = el.querySelector('.root-tab-title');
+        if (titleEl && info && info.label) {
+          titleEl.textContent = (tabIcons[rk] || '📁') + ' ' + info.label;
+        }
+        if (!isHidden) visible.push(rk);
+      });
+      const wrap = document.querySelector('.root-tabs');
+      if (wrap) {
+        wrap.style.gridTemplateColumns = 'repeat(' + Math.max(1, visible.length) + ', 1fr)';
+      }
+      if (visible.includes('photo') && roots.photo && roots.photo.folderId) return 'photo';
+      if (visible.includes('buyer') && roots.buyer && roots.buyer.folderId) return 'buyer';
+      if (visible.includes('deploy') && roots.deploy && roots.deploy.folderId) return 'deploy';
+      return visible[0] || 'buyer';
     }
 
     /* ================= FOLDER LOADING & RENDERING ================= */
     function switchRoot(rootKey) {
+      const roots = (STATE.user && STATE.user.roots) || {};
+      if (roots[rootKey] && roots[rootKey].hidden) {
+        rootKey = syncRootTabsVisibility();
+      }
       STATE.rootKey = rootKey;
       document.querySelectorAll('.root-tab').forEach(function (el) {
         el.classList.toggle('active', el.getAttribute('data-root') === rootKey);
@@ -2307,7 +2338,7 @@
     }
 
     async function fetchFileBlobViaGasProxy(item, onProgress) {
-      const res = await callGasApi('getDownloadData', {
+      const res = await callApi('getDownloadData', {
         sessionToken: STATE.sessionToken,
         fileId: item.id,
       });
@@ -2325,7 +2356,7 @@
         const parts = [];
         let offset = 0;
         while (offset < total) {
-          const ch = await callGasApi('getDownloadChunk', {
+          const ch = await callApi('getDownloadChunk', {
             sessionToken: STATE.sessionToken,
             fileId: item.id,
             offset: offset,

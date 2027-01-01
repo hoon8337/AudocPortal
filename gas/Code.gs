@@ -298,7 +298,7 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
     csvUpdatedMs: csvUpdatedMs,
     userScope: userScope,
     fileFilter: userScope ? { allowedExts: userScope.allowedExts || [], nameKeywords: userScope.nameKeywords || [] } : null,
-    authPolicyVersion: 'v6.4',
+    authPolicyVersion: 'v6.5.4',
     keepLoggedIn: keepLoggedIn !== false,
     createdAt: new Date().toISOString(),
   };
@@ -489,37 +489,87 @@ function resolveUserRoots_(companyName, isAdmin, userScope) {
   }
 
   const isViewer = (!isAdmin && userScope && userScope.role === 'viewer');
-  const hideDeploy = (!isAdmin && userScope && Boolean(userScope.hideDeploy));
+  let visibleTabs = ['deploy', 'buyer', 'photo'];
+  if (!isAdmin && userScope) {
+    if (Array.isArray(userScope.visibleTabs) && userScope.visibleTabs.length > 0) {
+      visibleTabs = userScope.visibleTabs.filter(function (k) {
+        return k === 'deploy' || k === 'buyer' || k === 'photo';
+      });
+      if (visibleTabs.length === 0) visibleTabs = ['deploy', 'buyer'];
+    } else if (userScope.scopeMode === 'sub_only') {
+      visibleTabs = ['deploy', 'buyer'];
+    }
+  }
+  const showDeploy = isAdmin || visibleTabs.indexOf('deploy') !== -1;
+  const showBuyer = isAdmin || visibleTabs.indexOf('buyer') !== -1;
+  const showPhoto = isAdmin || visibleTabs.indexOf('photo') !== -1;
+
+  const isSubOnly = (!isAdmin && userScope && userScope.scopeMode === 'sub_only');
+  const buyerLabel = isSubOnly
+    ? buildSubCompanyDisplayLabel_(buyerTarget, buyerAllowedSubIds, userScope.subCompanies, '주기업 공유폴더')
+    : '주기업 공유폴더';
+  const photoLabel = isSubOnly
+    ? buildSubCompanyDisplayLabel_(photoTarget, photoAllowedSubIds, userScope.subCompanies, '사진공유폴더')
+    : '사진공유폴더';
 
   return {
     deploy: {
       key: 'deploy',
       label: '배포폴더',
-      folderId: hideDeploy ? '' : deployFolder.getId(),
-      folderName: hideDeploy ? '' : deployFolder.getName(),
+      folderId: showDeploy ? deployFolder.getId() : '',
+      folderName: showDeploy ? deployFolder.getName() : '',
       canEdit: isAdmin,
-      locked: hideDeploy,
-      hidden: hideDeploy,
+      locked: !showDeploy,
+      hidden: !showDeploy,
     },
     buyer: {
       key: 'buyer',
-      label: (userScope && userScope.scopeMode === 'sub_only') ? '하위기업 공유폴더' : '주기업 공유폴더',
-      folderId: buyerTarget ? buyerTarget.getId() : '',
-      folderName: buyerTarget ? buyerTarget.getName() : '',
-      canEdit: !!buyerTarget && !isViewer,
-      locked: !buyerTarget,
-      allowedSubFolderIds: buyerAllowedSubIds,
+      label: buyerLabel,
+      folderId: (showBuyer && buyerTarget) ? buyerTarget.getId() : '',
+      folderName: (showBuyer && buyerTarget) ? buyerTarget.getName() : '',
+      canEdit: showBuyer && !!buyerTarget && !isViewer,
+      locked: !showBuyer || !buyerTarget,
+      hidden: !showBuyer,
+      allowedSubFolderIds: showBuyer ? buyerAllowedSubIds : null,
     },
     photo: {
       key: 'photo',
-      label: (userScope && userScope.scopeMode === 'sub_only') ? '하위기업 사진폴더' : '사진공유폴더',
-      folderId: photoTarget ? photoTarget.getId() : '',
-      folderName: photoTarget ? photoTarget.getName() : '',
-      canEdit: !!photoTarget && !isViewer,
-      locked: !photoTarget,
-      allowedSubFolderIds: photoAllowedSubIds,
+      label: photoLabel,
+      folderId: (showPhoto && photoTarget) ? photoTarget.getId() : '',
+      folderName: (showPhoto && photoTarget) ? photoTarget.getName() : '',
+      canEdit: showPhoto && !!photoTarget && !isViewer,
+      locked: !showPhoto || !photoTarget,
+      hidden: !showPhoto,
+      allowedSubFolderIds: showPhoto ? photoAllowedSubIds : null,
     },
   };
+}
+
+function stripLeadingNumberPrefix_(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/^\s*\d+(?:[\-\.]\d+)*\s*[\.\,\-\_\)\]]+\s*/, '')
+    .replace(/^\s*\d+\s+/, '')
+    .trim();
+  return cleaned || raw;
+}
+
+function buildSubCompanyDisplayLabel_(targetFolder, allowedSubIds, subCompanies, fallbackLabel) {
+  const names = [];
+  if (targetFolder && (!Array.isArray(allowedSubIds) || allowedSubIds.length === 0)) {
+    const pure = stripLeadingNumberPrefix_(targetFolder.getName());
+    if (pure) names.push(pure);
+  } else if (Array.isArray(subCompanies) && subCompanies.length > 0) {
+    subCompanies.forEach(function (s) {
+      const pure = stripLeadingNumberPrefix_(s);
+      if (pure && names.indexOf(pure) === -1) names.push(pure);
+    });
+  }
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return names[0] + ' · ' + names[1];
+  if (names.length > 2) return names[0] + ' 외 ' + (names.length - 1) + '개';
+  return fallbackLabel || '공유폴더';
 }
 
 function findCompanySubfolder_(parentFolder, companyName) {
@@ -640,7 +690,7 @@ function requireSession_(sessionToken) {
     const csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
     const metaUpdatedMs = getAuthMetaUpdatedMs_();
     const needRefresh = restoredFromPersistent
-      || session.authPolicyVersion !== 'v6.5.2'
+      || session.authPolicyVersion !== 'v6.5.4'
       || !session.csvUpdatedMs
       || session.csvUpdatedMs !== csvUpdatedMs
       || session.metaUpdatedMs !== metaUpdatedMs
@@ -668,7 +718,7 @@ function requireSession_(sessionToken) {
       session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
       session.csvUpdatedMs = csvUpdatedMs;
       session.metaUpdatedMs = metaUpdatedMs;
-      session.authPolicyVersion = 'v6.5.2';
+      session.authPolicyVersion = 'v6.5.4';
       cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
       if (session.keepLoggedIn) savePersistentSession_(sessionToken, session);
     }
@@ -1071,8 +1121,8 @@ function listFolder(sessionToken, rootKey, folderId) {
     }
   }
 
-  const folders = [];
-  const files = [];
+  let folders = [];
+  let files = [];
 
   try {
     // 초고속 Drive REST API v3 단일 쿼리 (최대 500개 1회 호출)
@@ -1140,7 +1190,7 @@ function listFolder(sessionToken, rootKey, folderId) {
     folders = folders.filter(function (f) { return rootInfo.allowedSubFolderIds.indexOf(f.id) !== -1; });
     files = [];
   }
-  if (!session.isAdmin && session.fileFilter) {
+  if (!session.isAdmin && rootKey !== 'deploy' && session.fileFilter) {
     files = files.filter(function (f) { return matchesFileFilter_(f.name, session.fileFilter); });
   }
   folders.sort(function (a, b) { return naturalCompare_(a.name, b.name); });
@@ -1207,12 +1257,17 @@ function searchInRoot(sessionToken, rootKey, keyword) {
   const matchedFolders = [];
   const maxResults = 60;
 
+  const allowedSubIds = (rootInfo && Array.isArray(rootInfo.allowedSubFolderIds) && rootInfo.allowedSubFolderIds.length > 0)
+    ? rootInfo.allowedSubFolderIds : null;
+
   function walk_(folder, depth) {
     if (depth > 4 || matchedFiles.length + matchedFolders.length >= maxResults) return;
+    const isRestrictedRoot = (depth === 0 && allowedSubIds !== null);
     const sfs = folder.getFolders();
     while (sfs.hasNext()) {
       const sf = sfs.next();
       if (sf.isTrashed()) continue;
+      if (isRestrictedRoot && allowedSubIds.indexOf(sf.getId()) === -1) continue;
       if (sf.getName().toLowerCase().indexOf(q) !== -1) {
         matchedFolders.push({
           id: sf.getId(),
@@ -1226,12 +1281,15 @@ function searchInRoot(sessionToken, rootKey, keyword) {
       walk_(sf, depth + 1);
     }
 
+    if (isRestrictedRoot) return;
     const fs = folder.getFiles();
     while (fs.hasNext()) {
       if (matchedFiles.length >= maxResults) break;
       const f = fs.next();
       if (f.isTrashed()) continue;
-      if (f.getName().toLowerCase().indexOf(q) !== -1) {
+      const fname = f.getName();
+      if (!session.isAdmin && rootKey !== 'deploy' && session.fileFilter && !matchesFileFilter_(fname, session.fileFilter)) continue;
+      if (fname.toLowerCase().indexOf(q) !== -1) {
         const item = serializeFile_(f, !!session.isAdmin);
         item.parentName = folder.getName();
         matchedFiles.push(item);
@@ -1317,9 +1375,9 @@ function getDirectDownloadUrl_(fileId, mimeType) {
 
 function getDownloadData(sessionToken, fileId) {
   const session = requireSession_(sessionToken);
-  assertAccessAllowed_(session, fileId, false, false);
+  const accessRoot = assertAccessAllowed_(session, fileId, false, false);
   const file = DriveApp.getFileById(fileId);
-  if (!session.isAdmin && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
   const mime = file.getMimeType();
@@ -1375,9 +1433,9 @@ function getDownloadData(sessionToken, fileId) {
 
 function getDownloadChunk(sessionToken, fileId, offset, length) {
   const session = requireSession_(sessionToken);
-  assertAccessAllowed_(session, fileId, false, false);
+  const accessRoot = assertAccessAllowed_(session, fileId, false, false);
   const file = DriveApp.getFileById(fileId);
-  if (!session.isAdmin && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
+  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(file.getName(), session.fileFilter)) {
     throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
   }
   const totalSize = Number(file.getSize() || 0);
