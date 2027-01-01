@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.6.0</title>
+  <title>오독포탈 · AuDoc Portal v6.6.2</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -952,7 +952,8 @@
       border: 1px solid transparent;
       transition: background 0.12s;
     }
-    .dl-pop-item:hover { background: #f1f5f9; border-color: #e2e8f0; }
+    .dl-pop-item { cursor: pointer; }
+    .dl-pop-item:hover { background: #eff6ff; border-color: #bfdbfe; }
     .dl-pop-ico { font-size: 20px; flex-shrink: 0; }
     .dl-pop-info { flex: 1; min-width: 0; }
     .dl-pop-name {
@@ -1190,7 +1191,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.0</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.2</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1232,7 +1233,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.0 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.0</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.2 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.2</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1255,7 +1256,7 @@
                 </div>
               </div>
               <div class="dl-pop-dir-row" id="dlDirSettingsRow">
-                <span id="dlCurrentDirText" class="dl-pop-dir-path" title="">📁 저장 위치: 브라우저 기본 다운로드 폴더</span>
+                <span id="dlCurrentDirText" class="dl-pop-dir-path" style="cursor:pointer;" title="클릭하면 저장 폴더를 바로 엽니다" onclick="openDefaultDownloadFolder()">📁 저장 위치: 브라우저 기본 다운로드 폴더</span>
                 <button type="button" id="btnChangeDlDir" class="btn btn-sm" style="padding:2px 8px;font-size:11px;flex-shrink:0;" onclick="changeDefaultDownloadDir()">위치 변경</button>
               </div>
               <label id="dlAskEveryLabel" class="dl-pop-ask-row" style="display:none;">
@@ -3027,21 +3028,51 @@
     }
 
     function openDownloadedItemFolder(pathStr) {
+      const target = String(pathStr || dlNativeSettings.downloadDir || '').trim();
       if (isHybridPcApp() && window.pywebview.api.open_path_in_explorer) {
-        window.pywebview.api.open_path_in_explorer(pathStr || dlNativeSettings.downloadDir || '');
+        window.pywebview.api.open_path_in_explorer(target).then(function (r) {
+          if (!r || !r.ok) showToast('폴더 열기 실패: ' + ((r && r.error) || '경로를 찾을 수 없습니다.'));
+        }).catch(function () {});
+        return;
+      }
+      if (isHybridPcApp()) {
+        if (target && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(target).catch(function () {});
+        }
+        showToast('⚡ PC 앱(.exe)을 최신 버전(v6.6.1)으로 업데이트하면 클릭 즉시 탐색기가 열립니다!' + (target ? (' (경로 복사됨: ' + target + ')') : ''));
+        return;
+      }
+      if (target && target.indexOf('브라우저') === -1 && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(target).catch(function () {});
+        showToast('📋 저장 경로가 복사되었습니다: ' + target);
       } else {
         showToast('💡 브라우저 다운로드 목록(Ctrl + J)에서 "폴더 열기"를 눌러 확인하세요.');
       }
     }
 
     function openDownloadedItemFile(pathStr) {
-      if (isHybridPcApp() && window.pywebview.api.open_file_native && pathStr) {
-        window.pywebview.api.open_file_native(pathStr).then(function (r) {
+      const target = String(pathStr || '').trim();
+      if (isHybridPcApp() && window.pywebview.api.open_file_native && target) {
+        window.pywebview.api.open_file_native(target).then(function (r) {
           if (!r || !r.ok) showToast((r && r.error) || '파일을 열 수 없습니다.');
-        });
+        }).catch(function () {});
       } else {
-        openDownloadedItemFolder(pathStr);
+        openDownloadedItemFolder(target);
       }
+    }
+
+    function openDownloadedItemFolderByIdx(idx) {
+      const list = loadDownloadHistory();
+      const it = list[idx];
+      if (!it) return;
+      openDownloadedItemFolder(it.savedPath || it.destDir || '');
+    }
+
+    function openDownloadedItemFileByIdx(idx) {
+      const list = loadDownloadHistory();
+      const it = list[idx];
+      if (!it) return;
+      openDownloadedItemFile(it.savedPath || it.destDir || '');
     }
 
     function recordDownloadEntry(entry) {
@@ -3093,19 +3124,18 @@
         return;
       }
       const isPc = isHybridPcApp();
-      listEl.innerHTML = list.map(function (it) {
-        const safePath = escapeHtml(it.savedPath || it.destDir || '').replace(/'/g, '&#39;');
+      listEl.innerHTML = list.map(function (it, idx) {
         const locText = it.destDir || '다운로드 폴더';
-        return '<div class="dl-pop-item">' +
+        return '<div class="dl-pop-item" title="클릭하면 저장된 폴더로 바로 이동합니다" onclick="openDownloadedItemFolderByIdx(' + idx + ')">' +
           '<div class="dl-pop-ico">' + (it.isFolder ? '📁' : '📄') + '</div>' +
           '<div class="dl-pop-info">' +
             '<div class="dl-pop-name" title="' + escapeHtml(it.name) + '">' + escapeHtml(it.name) + '</div>' +
             '<div class="dl-pop-meta" title="' + escapeHtml(it.savedPath || locText) + '">' + escapeHtml(locText) + (it.sizeText ? (' · ' + escapeHtml(it.sizeText)) : '') + ' · ' + escapeHtml(it.timeText || '') + '</div>' +
           '</div>' +
           '<div class="dl-pop-actions">' +
-            '<button type="button" class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:11.5px;" title="저장된 폴더 열기" onclick="openDownloadedItemFolder(\'' + safePath + '\')">📂 폴더</button>' +
+            '<button type="button" class="btn btn-soft btn-sm" style="padding:4px 8px;font-size:11.5px;" title="저장된 폴더 바로 열기" onclick="event.stopPropagation(); openDownloadedItemFolderByIdx(' + idx + ')">📂 폴더</button>' +
             (isPc && it.savedPath && !it.isFolder
-              ? '<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:11.5px;" title="파일 바로 열기" onclick="openDownloadedItemFile(\'' + safePath + '\')">열기</button>'
+              ? '<button type="button" class="btn btn-sm" style="padding:4px 8px;font-size:11.5px;" title="파일 바로 열기" onclick="event.stopPropagation(); openDownloadedItemFileByIdx(' + idx + ')">열기</button>'
               : '') +
           '</div>' +
         '</div>';
@@ -3172,6 +3202,11 @@
           stopTopProgress();
         }
       }
+      // 구버전 PC 앱(.exe v6.5.x)에서도 파일 저장 위치를 직접 선택해 저장하고 정확한 경로를 상단 트레이에 기록!
+      if (isHybridPcApp() && window.pywebview.api.save_items_to_pc_folder) {
+        await startNativePcFolderSave([item]);
+        return;
+      }
       if (item.downloadUrl) {
         const a = document.createElement('a');
         a.href = item.downloadUrl;
@@ -3202,6 +3237,13 @@
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
+          recordDownloadEntry({
+            name: result.fileName || item.name,
+            isFolder: false,
+            savedPath: '',
+            destDir: '브라우저 기본 다운로드 폴더',
+            sizeText: item.size ? formatBytes(item.size) : ''
+          });
           return;
         }
         const blobUrl = URL.createObjectURL(result.blob);
@@ -3212,7 +3254,14 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(function () { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 10000);
-        showToast('✅ "' + (result.fileName || item.name) + '" 다운로드 완료');
+        recordDownloadEntry({
+          name: result.fileName || item.name,
+          isFolder: false,
+          savedPath: '',
+          destDir: '브라우저 기본 다운로드 폴더',
+          sizeText: item.size ? formatBytes(item.size) : ''
+        });
+        showToast('✅ "' + (result.fileName || item.name) + '" 다운로드 완료 (상단 ⬇️ 다운로드 확인)');
       } catch (err) {
         showToast('❌ 다운로드 실패: ' + (err.message || String(err)));
       }
@@ -3247,12 +3296,13 @@
         if (res && res.cancelled) return;
         if (res && res.ok) {
           const firstLabel = items.length === 1 ? items[0].name : (items[0].name + ' 외 ' + (items.length - 1) + '건');
+          const allFilesOnly = items.every(function (it) { return !it.isFolder; });
           recordDownloadEntry({
             name: firstLabel,
-            isFolder: true,
+            isFolder: !allFilesOnly,
             savedPath: (res.topPaths && res.topPaths[0]) || res.destDir || '',
             destDir: res.destDir || '',
-            sizeText: (res.okCount || 0) + '개 파일'
+            sizeText: (res.okCount || items.length) + '개 파일'
           });
           showToast('✅ "' + res.destDir + '"에 ' + (res.okCount || 0) + '개 파일 저장 완료! (상단 ⬇️에서 폴더 열기)');
         } else {
@@ -3343,6 +3393,11 @@
         } catch (err) {
           closeModal('transferProgressModal');
         }
+      }
+      // 구버전 PC 앱(.exe v6.5.x)에서도 다중 파일 저장 시 폴더 선택창으로 정확한 위치에 일괄 저장!
+      if (isHybridPcApp() && window.pywebview.api.save_items_to_pc_folder) {
+        await startNativePcFolderSave(files);
+        return;
       }
       files.forEach(function (f, i) {
         setTimeout(function () { triggerDirectDownload(f); }, i * 320);
@@ -5571,7 +5626,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.6.0';
+      const APP_VERSION = '6.6.2';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 

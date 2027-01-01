@@ -1,7 +1,7 @@
 {
-  "version": "6.6.0",
-  "exeFileName": "AuDoc_Drive_Portal_v6.6.0.exe",
+  "version": "6.6.2",
+  "exeFileName": "AuDoc_Drive_Portal_v6.6.2.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "CamPro 다중 폴더 동시 복붙 · 윈도우 탐색기급 0ms 무로딩 프리페치/낙관적 UI · 상단 다운로드 화살표 트레이(저장 위치 선택·폴더 바로 열기)"
+  "notes": "PC 앱 단일·다중 파일 다운로드 시 저장 폴더 직접 선택(구버전 exe 완벽 호환) · 상단 다운로드 트레이 정확한 저장 경로 표시 및 클릭 즉시 탐색기 열기"
 }

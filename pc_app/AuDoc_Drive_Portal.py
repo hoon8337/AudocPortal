@@ -21,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.6.0"
+PC_APP_VERSION = "6.6.2"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -525,13 +525,16 @@ class PortalNativeApi:
         try:
             p = os.path.normpath(str(target_path or "").strip())
             if not p or not os.path.exists(p):
-                st = self._load_settings()
-                p = st["downloadDir"]
+                parent = os.path.dirname(p) if p else ""
+                if parent and os.path.isdir(parent):
+                    p = parent
+                else:
+                    p = self._load_settings()["downloadDir"]
             if os.name == "nt":
                 if os.path.isfile(p):
-                    subprocess.Popen(["explorer", "/select,", p])
+                    subprocess.Popen(["explorer.exe", f"/select,{p}"])
                 else:
-                    subprocess.Popen(["explorer", p])
+                    os.startfile(p)
             return {"ok": True, "path": p}
         except Exception as err:
             return {"ok": False, "error": str(err)}
