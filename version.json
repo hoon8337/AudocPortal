@@ -1,5 +1,5 @@
 {
-  "version": "6.6.4",
+  "version": "6.6.5",
   "updatedAt": "2027-01-01",
-  "notes": "로그인·세션 초기화·로그아웃 시 clearSavedSessionToken() 무한 재귀 호출(Maximum call stack size exceeded) 버그 수정 및 캐시 버전 갱신"
+  "notes": "크롬/윈도우 스타일 상단 다운로드 관리자(진행률·저장경로 실시간 표기) 추가 및 다운로드 항목 클릭 시 Windows 탐색기 파일 위치 즉시 이동 지원"
 }

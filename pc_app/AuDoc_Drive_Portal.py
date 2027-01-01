@@ -21,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.5.1"
+PC_APP_VERSION = "6.6.5"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -235,6 +235,37 @@ def download_items_to_local_dir(session_token: str, items: list, dest_dir: str, 
     }
 
 
+
+def get_windows_downloads_dir() -> str:
+    """Windows 레지스트리의 실제 다운로드 폴더 경로를 우선 조회하고, 실패 시 ~/Downloads 반환."""
+    if os.name == "nt":
+        try:
+            import winreg  # type: ignore
+            subkey = r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders"
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey) as key:
+                val, _ = winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")
+                expanded = os.path.expandvars(str(val or "").strip())
+                if expanded and os.path.isdir(expanded):
+                    return expanded
+        except Exception:
+            pass
+    d = os.path.join(os.path.expanduser("~"), "Downloads")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def make_unique_filepath(dest_dir: str, filename: str) -> str:
+    """동일 파일명이 이미 존재하면 크롬처럼 '이름 (1).확장자' 형태로 고유 경로 생성."""
+    safe_name = os.path.basename(str(filename or "download").replace("/", "_").replace("\\", "_")).strip() or "download"
+    base, ext = os.path.splitext(safe_name)
+    candidate = os.path.join(dest_dir, safe_name)
+    idx = 1
+    while os.path.exists(candidate):
+        candidate = os.path.join(dest_dir, f"{base} ({idx}){ext}")
+        idx += 1
+    return candidate
+
+
 def _collect_top_paths(dest_dir: str, items: list) -> list:
     top_paths = []
     for entry in os.listdir(dest_dir):
@@ -433,6 +464,133 @@ class PortalNativeApi:
                 else:
                     subprocess.Popen(["explorer", stage_dir])
             return {"ok": True, "clipboardCopied": copied, **res}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def _emit_download_progress(self, dl_id: str, pct: int, status: str, detail: str = ""):
+        if not self._window:
+            return
+        try:
+            js = (
+                "if(window.onNativeDownloadItemProgress)"
+                f"window.onNativeDownloadItemProgress({json.dumps(str(dl_id), ensure_ascii=False)}, {int(pct)}, {json.dumps(status, ensure_ascii=False)}, {json.dumps(detail, ensure_ascii=False)});"
+            )
+            self._window.evaluate_js(js)
+        except Exception:
+            pass
+
+    def get_downloads_dir(self) -> dict:
+        try:
+            return {"ok": True, "path": get_windows_downloads_dir()}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def reveal_in_explorer(self, target_path: str = "") -> dict:
+        """Windows 탐색기를 열어 해당 파일을 선택한 상태(또는 폴더)로 즉시 이동."""
+        try:
+            path = str(target_path or "").strip()
+            if not path or not os.path.exists(path):
+                path = get_windows_downloads_dir()
+            norm = os.path.normpath(path)
+            if os.name == "nt":
+                if os.path.isfile(norm):
+                    subprocess.Popen(["explorer", "/select,", norm])
+                else:
+                    subprocess.Popen(["explorer", norm])
+            else:
+                webbrowser.open("file://" + norm)
+            return {"ok": True, "openedPath": norm}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def open_file_native(self, target_path: str) -> dict:
+        """다운로드된 파일을 Windows 기본 연결 프로그램으로 바로 실행."""
+        try:
+            norm = os.path.normpath(str(target_path or "").strip())
+            if not norm or not os.path.exists(norm):
+                return {"ok": False, "error": "파일을 찾을 수 없습니다."}
+            if os.name == "nt":
+                os.startfile(norm)
+            else:
+                webbrowser.open("file://" + norm)
+            return {"ok": True, "openedPath": norm}
+        except Exception as err:
+            return {"ok": False, "error": str(err)}
+
+    def download_file_to_downloads(self, session_token: str, file_id: str, file_name: str, dl_id: str = "") -> dict:
+        """단일 파일을 Windows 기본 다운로드 폴더에 직접 저장하고 실시간 진행률 및 저장 경로 반환."""
+        downloads_dir = get_windows_downloads_dir()
+        os.makedirs(downloads_dir, exist_ok=True)
+        try:
+            self._emit_download_progress(dl_id, 5, "다운로드 준비 중...", downloads_dir)
+            r = call_gas_api("getFileBlobForZip", {"sessionToken": session_token, "fileId": file_id}, timeout=120)
+            actual_name = r.get("fileName") or file_name or "download"
+            target_path = make_unique_filepath(downloads_dir, actual_name)
+
+            if r.get("mode") == "base64" and r.get("base64") is not None:
+                self._emit_download_progress(dl_id, 65, "파일 저장 중...", target_path)
+                data = base64.b64decode(r["base64"])
+                with open(target_path, "wb") as fp:
+                    fp.write(data)
+                self._emit_download_progress(dl_id, 100, "저장 완료", target_path)
+                return {
+                    "ok": True,
+                    "savedPath": target_path,
+                    "folderPath": downloads_dir,
+                    "fileName": os.path.basename(target_path),
+                    "size": len(data),
+                }
+
+            if r.get("mode") == "chunked" and r.get("fileId"):
+                total_sz = int(r.get("size") or 0)
+                ch_sz = int(r.get("chunkSize") or (8 * 1024 * 1024))
+                offset = 0
+                with open(target_path, "wb") as fp_out:
+                    while offset < total_sz:
+                        pct = 10 + int((offset / max(1, total_sz)) * 85)
+                        self._emit_download_progress(dl_id, pct, f"다운로드 중... ({pct}%)", os.path.basename(target_path))
+                        ch = call_gas_api("getDownloadChunk", {
+                            "sessionToken": session_token,
+                            "fileId": r["fileId"],
+                            "offset": offset,
+                            "length": ch_sz,
+                        }, timeout=120)
+                        b = base64.b64decode(ch.get("base64") or "")
+                        if b:
+                            fp_out.write(b)
+                            offset += len(b)
+                        if ch.get("done") or not b:
+                            break
+                self._emit_download_progress(dl_id, 100, "저장 완료", target_path)
+                return {
+                    "ok": True,
+                    "savedPath": target_path,
+                    "folderPath": downloads_dir,
+                    "fileName": os.path.basename(target_path),
+                    "size": offset,
+                }
+
+            if r.get("mode") == "url" and r.get("downloadUrl"):
+                self._emit_download_progress(dl_id, 30, "대용량 파일 다운로드 중...", os.path.basename(target_path))
+                req = urllib.request.Request(r["downloadUrl"], headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=180) as resp_u, open(target_path, "wb") as fp_u:
+                    written = 0
+                    while True:
+                        chunk = resp_u.read(1024 * 256)
+                        if not chunk:
+                            break
+                        fp_u.write(chunk)
+                        written += len(chunk)
+                self._emit_download_progress(dl_id, 100, "저장 완료", target_path)
+                return {
+                    "ok": True,
+                    "savedPath": target_path,
+                    "folderPath": downloads_dir,
+                    "fileName": os.path.basename(target_path),
+                    "size": written,
+                }
+
+            return {"ok": False, "error": "서버에서 지원하지 않는 다운로드 형식입니다."}
         except Exception as err:
             return {"ok": False, "error": str(err)}
 
