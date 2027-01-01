@@ -1,5 +1,5 @@
 {
-  "version": "6.6.3",
+  "version": "6.6.4",
   "updatedAt": "2027-01-01",
-  "notes": "윈도우 탐색기 동일 Shift 연속선택 · Ctrl 부분선택 완벽 지원(행·체크박스·선택모드·키보드 Shift+방향키·다중복사 폴더모달 모두 적용)"
+  "notes": "로그인·세션 초기화·로그아웃 시 clearSavedSessionToken() 무한 재귀 호출(Maximum call stack size exceeded) 버그 수정 및 캐시 버전 갱신"
 }

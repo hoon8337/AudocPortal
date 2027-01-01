@@ -127,9 +127,6 @@ function doPost(e) {
       case 'batchCopyItems':
         result = batchCopyItems(body.sessionToken, body.items, body.targetFolderId);
         break;
-      case 'batchCopyToMultipleFolders':
-        result = batchCopyToMultipleFolders(body.sessionToken, body.items || [], body.targetFolderIds || []);
-        break;
       case 'listSubfoldersForPicker':
         result = listSubfoldersForPicker(body.sessionToken, body.rootKey, body.folderId);
         break;
@@ -1790,116 +1787,6 @@ function batchCopyItems(sessionToken, items, targetFolderId) {
   }
 
   return { copiedCount: copiedCount };
-}
-
-
-function batchCopyToMultipleFolders(sessionToken, items, targetFolderIds) {
-  const session = requireSession_(sessionToken);
-  if (!items || !items.length) throw new Error('복사할 항목이 없습니다.');
-  if (!Array.isArray(targetFolderIds) || !targetFolderIds.length) {
-    throw new Error('복사할 대상 폴더를 1개 이상 선택해 주세요.');
-  }
-
-  const seenTarget = {};
-  const uniqueTargets = [];
-  for (let i = 0; i < targetFolderIds.length; i++) {
-    const tid = String(targetFolderIds[i] || '').trim();
-    if (!tid || seenTarget[tid]) continue;
-    seenTarget[tid] = true;
-    assertAccessAllowed_(session, tid, true, true);
-    uniqueTargets.push(tid);
-  }
-  if (!uniqueTargets.length) throw new Error('유효한 대상 폴더가 없습니다.');
-
-  let parentMap = {};
-  try { parentMap = fetchParentsBatchFast_(items); } catch (e) {}
-
-  // 원본 항목 접근 권한 사전 검증 (1회)
-  const verifiedItems = [];
-  for (let i = 0; i < items.length; i++) {
-    const it = items[i];
-    const meta = parentMap[it.id];
-    if (meta && meta.parents && meta.parents.length) {
-      assertAccessAllowed_(session, meta.parents[0], true, false);
-    } else {
-      assertAccessAllowed_(session, it.id, !!it.isFolder, false);
-    }
-    verifiedItems.push({
-      id: it.id,
-      isFolder: !!it.isFolder,
-      origName: (meta && meta.name) ? meta.name : (it.name || ''),
-      parents: (meta && meta.parents) ? meta.parents : []
-    });
-  }
-
-  const headers = driveApiHeaders_();
-  const baseUrl = 'https://www.googleapis.com/drive/v3/files/';
-  const fileCopyReqs = [];
-  const fileCopyMeta = [];
-  const folderTasks = [];
-  let skippedSelfCount = 0;
-
-  for (let t = 0; t < uniqueTargets.length; t++) {
-    const targetId = uniqueTargets[t];
-    for (let i = 0; i < verifiedItems.length; i++) {
-      const vi = verifiedItems[i];
-      const sameParent = vi.parents.indexOf(targetId) !== -1;
-      if (vi.isFolder) {
-        if (targetId === vi.id || isFolderDescendantOf_(targetId, vi.id)) {
-          skippedSelfCount++;
-          continue;
-        }
-        folderTasks.push({
-          srcId: vi.id,
-          targetId: targetId,
-          copyName: sameParent ? (vi.origName + ' (사본)') : vi.origName
-        });
-      } else {
-        const copyName = sameParent ? appendCopySuffix_(vi.origName) : vi.origName;
-        fileCopyReqs.push({
-          url: baseUrl + encodeURIComponent(vi.id) + '/copy?supportsAllDrives=true&fields=id',
-          method: 'post',
-          contentType: 'application/json',
-          headers: headers,
-          payload: JSON.stringify({ name: copyName, parents: [targetId] }),
-          muteHttpExceptions: true,
-        });
-        fileCopyMeta.push({ id: vi.id, copyName: copyName, targetId: targetId });
-      }
-    }
-  }
-
-  let copiedCount = 0;
-
-  // 1) 모든 (파일 x 대상폴더) 조합을 15개씩 초고속 병렬 복사
-  if (fileCopyReqs.length > 0) {
-    const resList = driveApiFetchAllChunked_(fileCopyReqs, 15);
-    const fallbackFolders = {};
-    for (let i = 0; i < resList.length; i++) {
-      const code = resList[i].getResponseCode();
-      if (code >= 200 && code < 300) {
-        copiedCount++;
-      } else {
-        const m = fileCopyMeta[i];
-        if (!fallbackFolders[m.targetId]) fallbackFolders[m.targetId] = DriveApp.getFolderById(m.targetId);
-        DriveApp.getFileById(m.id).makeCopy(m.copyName, fallbackFolders[m.targetId]);
-        copiedCount++;
-      }
-    }
-  }
-
-  // 2) 선택된 폴더들을 각 대상 폴더로 고속 재귀 복사
-  for (let i = 0; i < folderTasks.length; i++) {
-    const task = folderTasks[i];
-    copyFolderRecursiveFast_(task.srcId, task.targetId, task.copyName, 0);
-    copiedCount++;
-  }
-
-  return {
-    copiedCount: copiedCount,
-    targetCount: uniqueTargets.length,
-    skippedSelfCount: skippedSelfCount
-  };
 }
 
 function isSameParent_(driveItem, targetFolderId) {

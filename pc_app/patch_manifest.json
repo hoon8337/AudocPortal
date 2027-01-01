@@ -1,7 +1,7 @@
 {
-  "version": "6.6.3",
-  "exeFileName": "AuDoc_Drive_Portal_v6.6.3.exe",
+  "version": "6.5.1",
+  "exeFileName": "AuDoc_Drive_Portal_v6.5.1.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "윈도우 탐색기 동일 Shift 연속선택 · Ctrl 부분선택 완벽 지원(행·체크박스·선택모드·키보드 Shift+방향키·다중복사 폴더모달 모두 적용)"
+  "notes": "자동 로그인 유지(30일) 체크박스 추가 · GAS 30일 영구 세션 · PC 앱 WebView2 프로필 고정 및 업데이트 시 로그아웃 방지"
 }
