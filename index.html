@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.6.7</title>
+  <title>오독포탈 · AuDoc Portal v6.6.8</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -623,12 +623,12 @@
     }
     .review-info-box strong { color: #78350f; }
 
-    /* ================= WINDOWS EXPLORER ALT+P LEFT PREVIEW PANE (v6.6.7) ================= */
-    .left-preview-pane {
+    /* ================= WINDOWS EXPLORER ALT+P RIGHT PREVIEW PANE (v6.6.8) ================= */
+    .right-preview-pane {
       display: none;
-      width: 460px;
+      width: 470px;
       min-width: 300px;
-      max-width: 780px;
+      max-width: 820px;
       flex-shrink: 0;
       background: #fff;
       border: 1px solid var(--border);
@@ -641,20 +641,20 @@
       top: 76px;
       overflow: hidden;
     }
-    .left-preview-pane.open {
+    .right-preview-pane.open {
       display: flex;
     }
-    .lp-head {
+    .rp-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 10px 13px;
+      padding: 10px 13px 10px 16px;
       border-bottom: 1px solid #e2e8f0;
       background: #f8fafc;
       flex-shrink: 0;
     }
-    .lp-head-title {
+    .rp-head-title {
       font-size: 13px;
       font-weight: 800;
       color: var(--text);
@@ -666,7 +666,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .lp-kbd {
+    .rp-kbd {
       font-size: 10.5px;
       font-weight: 700;
       color: var(--brand-700);
@@ -676,24 +676,24 @@
       padding: 1px 6px;
       flex-shrink: 0;
     }
-    .lp-head-actions {
+    .rp-head-actions {
       display: flex;
       align-items: center;
       gap: 4px;
       flex-shrink: 0;
     }
-    .lp-meta-bar {
+    .rp-meta-bar {
       font-size: 12px;
       color: var(--muted);
       background: #f1f5f9;
-      padding: 7px 13px;
+      padding: 7px 14px;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       flex-shrink: 0;
     }
-    .lp-body {
+    .rp-body {
       flex: 1;
       min-height: 0;
       overflow: auto;
@@ -702,13 +702,13 @@
       display: flex;
       flex-direction: column;
     }
-    .lp-empty {
+    .rp-empty {
       margin: auto;
       text-align: center;
       padding: 28px 20px;
       color: var(--muted);
     }
-    .lp-img-wrap {
+    .rp-img-wrap {
       flex: 1;
       min-height: 0;
       display: flex;
@@ -719,7 +719,7 @@
       padding: 10px;
       position: relative;
     }
-    .lp-img-wrap img {
+    .rp-img-wrap img {
       max-width: 100%;
       max-height: 100%;
       object-fit: contain;
@@ -727,12 +727,12 @@
       transition: transform 0.16s ease;
       cursor: zoom-in;
     }
-    .lp-img-wrap img.zoomed {
+    .rp-img-wrap img.zoomed {
       max-width: none;
       max-height: none;
       cursor: zoom-out;
     }
-    .lp-img-toolbar {
+    .rp-img-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -743,7 +743,7 @@
       font-size: 11.5px;
       flex-shrink: 0;
     }
-    .lp-img-toolbar button {
+    .rp-img-toolbar button {
       background: #334155;
       color: #fff;
       border: 1px solid #475569;
@@ -753,8 +753,8 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .lp-img-toolbar button:hover { background: #475569; }
-    .lp-iframe {
+    .rp-img-toolbar button:hover { background: #475569; }
+    .rp-iframe {
       width: 100%;
       height: 100%;
       min-height: 400px;
@@ -762,7 +762,7 @@
       background: #fff;
       flex: 1;
     }
-    .lp-text-view {
+    .rp-text-view {
       margin: 0;
       padding: 14px 16px;
       font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', ui-monospace, monospace;
@@ -774,7 +774,7 @@
       background: #fff;
       flex: 1;
     }
-    .lp-hwpx-wrap {
+    .rp-hwpx-wrap {
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -782,14 +782,14 @@
       background: #f1f5f9;
       min-height: 100%;
     }
-    .lp-hwpx-card {
+    .rp-hwpx-card {
       background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
       overflow: hidden;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
     }
-    .lp-hwpx-card-hd {
+    .rp-hwpx-card-hd {
       font-size: 11.5px;
       font-weight: 800;
       color: #1e3a8a;
@@ -797,38 +797,38 @@
       padding: 7px 12px;
       border-bottom: 1px solid #dbeafe;
     }
-    .lp-hwpx-img {
+    .rp-hwpx-img {
       display: block;
       width: 100%;
       height: auto;
       background: #fff;
     }
-    .lp-resizer {
+    .rp-resizer {
       position: absolute;
       top: 0;
-      right: 0;
-      width: 8px;
+      left: 0;
+      width: 9px;
       height: 100%;
       cursor: col-resize;
       z-index: 10;
       background: transparent;
       transition: background 0.15s;
     }
-    .lp-resizer:hover, .lp-resizer.dragging {
+    .rp-resizer:hover, .rp-resizer.dragging {
       background: rgba(37, 99, 235, 0.28);
     }
-    .lp-resizer::after {
+    .rp-resizer::after {
       content: '';
       position: absolute;
       top: 50%;
-      right: 2px;
+      left: 3px;
       transform: translateY(-50%);
       width: 3px;
       height: 44px;
       border-radius: 3px;
       background: #cbd5e1;
     }
-    .lp-resizer:hover::after, .lp-resizer.dragging::after {
+    .rp-resizer:hover::after, .rp-resizer.dragging::after {
       background: #2563eb;
     }
     #btnPreviewPaneToggle.active {
@@ -837,7 +837,7 @@
       border-color: var(--brand-600);
     }
     @media (max-width: 900px) {
-      .left-preview-pane.open {
+      .right-preview-pane.open {
         position: fixed;
         inset: 64px 10px 14px 10px;
         width: auto !important;
@@ -845,7 +845,7 @@
         height: auto;
         z-index: 95;
       }
-      .lp-resizer { display: none; }
+      .rp-resizer { display: none; }
     }
 
     /* ================= WINDOWS EXPLORER LEFT FOLDER TREE ================= */
@@ -1149,7 +1149,7 @@
       .brand-sub-en { display: none; }
     }
 
-    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.7) ================= */
+    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.6.8) ================= */
     .dl-mgr-wrap {
       position: relative;
       display: inline-flex;
@@ -1416,7 +1416,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.7</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.8</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1458,7 +1458,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.7 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.7</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.8 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.8</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -1527,7 +1527,7 @@
               <button class="btn btn-sm" style="border:none;background:transparent;" onclick="handleSearch()">🔍</button>
             </div>
             <button id="btnTreeToggle" class="btn btn-sm" title="윈도우 탐색기 폴더 트리 열기/닫기" onclick="toggleFolderTree()">🌳 폴더 트리</button>
-            <button id="btnPreviewPaneToggle" class="btn btn-sm" title="좌측 넓은 미리보기 창 열기/닫기 (Alt+P)" onclick="togglePreviewPane()">👁️ 미리보기</button>
+            <button id="btnPreviewPaneToggle" class="btn btn-sm" title="우측 넓은 미리보기 창 열기/닫기 (Alt+P)" onclick="togglePreviewPane()">👁️ 미리보기</button>
             <button id="btnViewToggle" class="btn btn-sm" onclick="toggleViewMode()">⊞ 그리드</button>
             <button id="btnSelectMode" class="btn btn-sm" onclick="toggleSelectMode()">☑ 선택</button>
             <button id="btnReviewSubmit" class="btn btn-review btn-sm" style="display:none;" title="선택한 점검 폴더에 검토완료 접미사 부여" onclick="handleReviewSubmitClick()">✅ 검토완료 제출</button>
@@ -1577,30 +1577,30 @@
           <div class="tree-tip">💡 파일·폴더를 끌어다 원하는 폴더에 놓으면 바로 이동됩니다</div>
           <div id="folderTreeBody" class="tree-body"></div>
         </aside>
-        <aside id="leftPreviewPane" class="left-preview-pane">
-          <div class="lp-head">
-            <div class="lp-head-title" id="lpHeadTitle">👁️ 미리보기 <span class="lp-kbd">Alt+P</span></div>
-            <div class="lp-head-actions">
+        <div class="explorer-main-col">
+          <div id="explorerStage" class="explorer-stage"></div>
+        </div>
+        <aside id="rightPreviewPane" class="right-preview-pane">
+          <div id="rpResizer" class="rp-resizer" title="좌우로 드래그하여 미리보기 폭 조절"></div>
+          <div class="rp-head">
+            <div class="rp-head-title" id="rpHeadTitle">👁️ 미리보기 <span class="rp-kbd">Alt+P</span></div>
+            <div class="rp-head-actions">
               <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="전체 화면 팝업으로 보기" onclick="openCurrentPreviewInModal()">⛶</button>
               <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="이 파일 다운로드" onclick="downloadCurrentPreviewItem()">⬇️</button>
               <button class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="미리보기 닫기 (Alt+P)" onclick="togglePreviewPane(false)">✕</button>
             </div>
           </div>
-          <div id="lpMetaBar" class="lp-meta-bar">파일을 클릭하거나 ↑/↓ 키로 선택하면 여기에 크게 표시됩니다.</div>
-          <div id="lpBody" class="lp-body">
-            <div class="lp-empty">
+          <div id="rpMetaBar" class="rp-meta-bar">파일을 클릭하거나 ↑/↓ 키로 선택하면 여기에 초고속 미리보기가 표시됩니다.</div>
+          <div id="rpBody" class="rp-body">
+            <div class="rp-empty">
               <div style="font-size:38px;margin-bottom:8px;">👁️</div>
-              <div style="font-weight:800;color:#334155;">좌측 미리보기 창</div>
+              <div style="font-weight:800;color:#334155;">우측 미리보기 창</div>
               <div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.55;">
-                사진 · PDF · 텍스트 · 동영상 · HWPX 문서를<br>클릭하면 바로 크게 확인할 수 있습니다.<br>오른쪽 경계선을 끌어 폭을 넓게 조절하세요.
+                사진 · PDF · HWPX · HWP · 텍스트 문서를<br>클릭하면 초고속으로 크게 확인할 수 있습니다.<br>왼쪽 경계선을 끌어 폭을 넓게 조절하세요.
               </div>
             </div>
           </div>
-          <div id="lpResizer" class="lp-resizer" title="좌우로 드래그하여 미리보기 폭 조절"></div>
         </aside>
-        <div class="explorer-main-col">
-          <div id="explorerStage" class="explorer-stage"></div>
-        </div>
       </div>
     </main>
   </div>
@@ -2267,12 +2267,12 @@
       });
 
       // 미리보기 창에 열려 있던 항목이 삭제된 경우 즉시 초기화
-      if (typeof LEFT_PREVIEW_ITEM !== 'undefined' && LEFT_PREVIEW_ITEM && idSet.has(LEFT_PREVIEW_ITEM.id)) {
-        LEFT_PREVIEW_ITEM = null;
-        const lpMeta = document.getElementById('lpMetaBar');
-        const lpBody = document.getElementById('lpBody');
+      if (typeof RIGHT_PREVIEW_ITEM !== 'undefined' && RIGHT_PREVIEW_ITEM && idSet.has(RIGHT_PREVIEW_ITEM.id)) {
+        RIGHT_PREVIEW_ITEM = null;
+        const lpMeta = document.getElementById('rpMetaBar');
+        const lpBody = document.getElementById('rpBody');
         if (lpMeta) lpMeta.textContent = '선택된 항목이 삭제되었습니다.';
-        if (lpBody) lpBody.innerHTML = '<div class="lp-empty"><div style="font-size:34px;margin-bottom:8px;">🗑️</div><div style="font-weight:700;color:#64748b;">항목이 삭제되었습니다.</div></div>';
+        if (lpBody) lpBody.innerHTML = '<div class="rp-empty"><div style="font-size:34px;margin-bottom:8px;">🗑️</div><div style="font-weight:700;color:#64748b;">항목이 삭제되었습니다.</div></div>';
       }
 
       clearSelection();
@@ -2836,7 +2836,7 @@
       STATE.lastClickedIndex = idx;
       renderExplorer();
       updateBatchDock();
-      if (LEFT_PREVIEW_OPEN) updateLeftPreviewPane(item);
+      if (RIGHT_PREVIEW_OPEN) updateRightPreviewPane(item);
     }
 
     function onItemDblClick(e, idx) {
@@ -3009,7 +3009,7 @@
       }
     }
 
-    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.7) ================= */
+    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.6.8) ================= */
     const DOWNLOAD_HISTORY = [];
     let DL_SEQ = 1;
 
@@ -3170,7 +3170,7 @@
         showToast('⏳ 아직 다운로드가 진행 중입니다 (' + (rec.pct || 0) + '%)');
         return;
       }
-      // 1) 신버전 PC 앱(v6.6.7+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
+      // 1) 신버전 PC 앱(v6.6.8+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
       if (isHybridPcApp() && typeof window.pywebview.api.reveal_in_explorer === 'function') {
         try {
           const target = rec.savedPath || rec.folderPath || '';
@@ -3202,7 +3202,7 @@
         item: item
       });
 
-      // 1순위: PC 앱(v6.6.7+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
+      // 1순위: PC 앱(v6.6.8+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
       if (isHybridPcApp() && typeof window.pywebview.api.download_file_to_downloads === 'function') {
         try {
           const res = await window.pywebview.api.download_file_to_downloads(
@@ -3411,7 +3411,7 @@
         return;
       }
 
-      // 1순위: PC 앱(v6.6.7+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
+      // 1순위: PC 앱(v6.6.8+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
       if (isHybridPcApp() && typeof window.pywebview.api.download_files_to_downloads === 'function') {
         const totalBytes = files.reduce(function (acc, f) { return acc + Number(f.size || 0); }, 0);
         const label = files[0].name + ' 외 ' + (files.length - 1) + '건';
@@ -5327,88 +5327,81 @@
       }
     });
 
-    /* ================= WINDOWS EXPLORER ALT+P LEFT PREVIEW PANE (v6.6.7) ================= */
-    let LEFT_PREVIEW_OPEN = false;
-    let LEFT_PREVIEW_ITEM = null;
-    let LEFT_PREVIEW_REQ_SEQ = 0;
-    let LEFT_PREVIEW_ROTATE = 0;
-    const LEFT_PREVIEW_CACHE = new Map();
-    const LEFT_PREVIEW_CACHE_MAX = 12;
+    /* ================= WINDOWS EXPLORER ALT+P RIGHT FAST PREVIEW PANE (v6.6.8) ================= */
+    let RIGHT_PREVIEW_OPEN = false;
+    let RIGHT_PREVIEW_ITEM = null;
+    let RIGHT_PREVIEW_REQ_SEQ = 0;
+    let RIGHT_PREVIEW_ROTATE = 0;
+    const RIGHT_PREVIEW_CACHE = new Map();
+    const RIGHT_PREVIEW_INFLIGHT = new Map();
+    const RIGHT_PREVIEW_CACHE_MAX = 30;
 
     function getSavedPreviewWidth() {
       try {
-        const w = Number(localStorage.getItem('audoc_lp_width') || 0);
-        if (w >= 300 && w <= 780) return w;
+        const w = Number(localStorage.getItem('audoc_rp_width') || 0);
+        if (w >= 300 && w <= 820) return w;
       } catch (_) {}
-      return Math.min(520, Math.max(400, Math.round(window.innerWidth * 0.36)));
+      return Math.min(540, Math.max(420, Math.round(window.innerWidth * 0.36)));
     }
 
     function applyPreviewPaneWidth(w) {
-      const pane = document.getElementById('leftPreviewPane');
+      const pane = document.getElementById('rightPreviewPane');
       if (!pane) return;
-      const clamped = Math.max(300, Math.min(780, Math.round(w)));
+      const clamped = Math.max(300, Math.min(820, Math.round(w)));
       pane.style.width = clamped + 'px';
-      try { localStorage.setItem('audoc_lp_width', String(clamped)); } catch (_) {}
+      try { localStorage.setItem('audoc_rp_width', String(clamped)); } catch (_) {}
     }
 
     function togglePreviewPane(forceState) {
-      const pane = document.getElementById('leftPreviewPane');
+      const pane = document.getElementById('rightPreviewPane');
       const btn = document.getElementById('btnPreviewPaneToggle');
       if (!pane) return;
-      const next = (typeof forceState === 'boolean') ? forceState : !LEFT_PREVIEW_OPEN;
-      LEFT_PREVIEW_OPEN = next;
+      const next = (typeof forceState === 'boolean') ? forceState : !RIGHT_PREVIEW_OPEN;
+      RIGHT_PREVIEW_OPEN = next;
       pane.classList.toggle('open', next);
       if (btn) btn.classList.toggle('active', next);
       if (next) {
         applyPreviewPaneWidth(getSavedPreviewWidth());
-        // 화면 폭이 좁으면 폴더 트리를 자동으로 접어 미리보기 공간을 넓게 확보
-        if (window.innerWidth < 1340) {
-          const tree = document.getElementById('treeSidebar');
-          if (tree && !tree.classList.contains('collapsed') && typeof toggleFolderTree === 'function') {
-            toggleFolderTree(false);
-          }
-        }
         const selected = getSelectedItems();
         if (selected.length > 0) {
-          updateLeftPreviewPane(selected[0]);
-        } else if (LEFT_PREVIEW_ITEM) {
-          updateLeftPreviewPane(LEFT_PREVIEW_ITEM);
+          updateRightPreviewPane(selected[0]);
+        } else if (RIGHT_PREVIEW_ITEM) {
+          updateRightPreviewPane(RIGHT_PREVIEW_ITEM);
         }
-        showToast('👁️ 미리보기 창이 열렸습니다 (Alt+P로 열기/닫기 · 경계선 드래그로 폭 조절)');
+        showToast('👁️ 우측 미리보기 창이 열렸습니다 (Alt+P 토글 · 왼쪽 경계 드래그로 폭 조절)');
       } else {
         showToast('미리보기 창을 닫았습니다 (Alt+P로 다시 열기)');
       }
     }
 
     function openCurrentPreviewInModal() {
-      if (!LEFT_PREVIEW_ITEM || LEFT_PREVIEW_ITEM.isFolder) {
+      if (!RIGHT_PREVIEW_ITEM || RIGHT_PREVIEW_ITEM.isFolder) {
         showToast('미리보기 중인 파일이 없습니다.');
         return;
       }
-      openPreview(LEFT_PREVIEW_ITEM);
+      openPreview(RIGHT_PREVIEW_ITEM);
     }
 
     function downloadCurrentPreviewItem() {
-      if (!LEFT_PREVIEW_ITEM || LEFT_PREVIEW_ITEM.isFolder) {
+      if (!RIGHT_PREVIEW_ITEM || RIGHT_PREVIEW_ITEM.isFolder) {
         showToast('다운로드할 파일이 선택되지 않았습니다.');
         return;
       }
-      triggerDirectDownload(LEFT_PREVIEW_ITEM);
+      triggerDirectDownload(RIGHT_PREVIEW_ITEM);
     }
 
-    function putLeftPreviewCache(id, entry) {
-      if (LEFT_PREVIEW_CACHE.has(id)) {
-        LEFT_PREVIEW_CACHE.delete(id);
-      }
-      LEFT_PREVIEW_CACHE.set(id, entry);
-      if (LEFT_PREVIEW_CACHE.size > LEFT_PREVIEW_CACHE_MAX) {
-        const oldestKey = LEFT_PREVIEW_CACHE.keys().next().value;
-        const oldVal = LEFT_PREVIEW_CACHE.get(oldestKey);
+    function putRightPreviewCache(id, entry) {
+      if (RIGHT_PREVIEW_CACHE.has(id)) RIGHT_PREVIEW_CACHE.delete(id);
+      RIGHT_PREVIEW_CACHE.set(id, entry);
+      if (RIGHT_PREVIEW_CACHE.size > RIGHT_PREVIEW_CACHE_MAX) {
+        const oldestKey = RIGHT_PREVIEW_CACHE.keys().next().value;
+        const oldVal = RIGHT_PREVIEW_CACHE.get(oldestKey);
         if (oldVal) {
           try { if (oldVal.blobUrl) URL.revokeObjectURL(oldVal.blobUrl); } catch (_) {}
           try { if (oldVal.hwpxImgUrl) URL.revokeObjectURL(oldVal.hwpxImgUrl); } catch (_) {}
+          try { if (oldVal.fullPdfUrl) URL.revokeObjectURL(oldVal.fullPdfUrl); } catch (_) {}
         }
-        LEFT_PREVIEW_CACHE.delete(oldestKey);
+        RIGHT_PREVIEW_CACHE.delete(oldestKey);
       }
     }
 
@@ -5418,54 +5411,109 @@
       return idx >= 0 ? s.slice(idx + 1) : '';
     }
 
-    function rotateLeftPreviewImg() {
-      LEFT_PREVIEW_ROTATE = (LEFT_PREVIEW_ROTATE + 90) % 360;
-      const img = document.getElementById('lpPreviewImg');
-      if (img) img.style.transform = 'rotate(' + LEFT_PREVIEW_ROTATE + 'deg)';
+    function rotateRightPreviewImg() {
+      RIGHT_PREVIEW_ROTATE = (RIGHT_PREVIEW_ROTATE + 90) % 360;
+      const img = document.getElementById('rpPreviewImg');
+      if (img) img.style.transform = 'rotate(' + RIGHT_PREVIEW_ROTATE + 'deg)';
     }
 
-    function toggleZoomLeftPreviewImg() {
-      const img = document.getElementById('lpPreviewImg');
+    function toggleZoomRightPreviewImg() {
+      const img = document.getElementById('rpPreviewImg');
       if (!img) return;
       img.classList.toggle('zoomed');
     }
 
-    function renderLeftPreviewImage(blobUrl, item) {
-      const body = document.getElementById('lpBody');
-      LEFT_PREVIEW_ROTATE = 0;
+    async function loadFullPdfInRightPane() {
+      const item = RIGHT_PREVIEW_ITEM;
+      if (!item || item.isFolder) return;
+      const body = document.getElementById('rpBody');
+      if (!body) return;
+      const cached = RIGHT_PREVIEW_CACHE.get(item.id);
+      if (cached && cached.fullPdfUrl) {
+        body.innerHTML = '<iframe class="rp-iframe" src="' + cached.fullPdfUrl + '#toolbar=1&navpanes=0&view=FitH"></iframe>';
+        return;
+      }
       body.innerHTML =
-        '<div class="lp-img-toolbar">' +
-          '<span>클릭: 확대/맞춤</span>' +
+        '<div class="rp-empty">' +
+          '<div class="spinner" style="margin:0 auto 12px;"></div>' +
+          '<div style="font-weight:700;color:#334155;">전체 PDF 문서 불러오는 중...</div>' +
+        '</div>';
+      try {
+        const res = await fetchFileBlobViaGasProxy(item);
+        if (!res || !res.blob) throw new Error('PDF 원본을 불러올 수 없습니다.');
+        const url = URL.createObjectURL(new Blob([res.blob], { type: 'application/pdf' }));
+        if (cached) cached.fullPdfUrl = url;
+        else putRightPreviewCache(item.id, { kind: 'pdf_full', fullPdfUrl: url });
+        if (RIGHT_PREVIEW_ITEM && RIGHT_PREVIEW_ITEM.id === item.id) {
+          body.innerHTML = '<iframe class="rp-iframe" src="' + url + '#toolbar=1&navpanes=0&view=FitH"></iframe>';
+        }
+      } catch (err) {
+        showToast('전체 PDF 로드 실패: ' + (err.message || err));
+      }
+    }
+
+    async function loadFullVideoInRightPane() {
+      const item = RIGHT_PREVIEW_ITEM;
+      if (!item || item.isFolder) return;
+      const body = document.getElementById('rpBody');
+      if (!body) return;
+      body.innerHTML =
+        '<div class="rp-empty">' +
+          '<div class="spinner" style="margin:0 auto 12px;"></div>' +
+          '<div style="font-weight:700;color:#334155;">동영상 불러오는 중...</div>' +
+        '</div>';
+      try {
+        const res = await fetchFileBlobViaGasProxy(item);
+        if (!res || !res.blob) throw new Error('동영상을 불러올 수 없습니다.');
+        const url = URL.createObjectURL(res.blob);
+        if (RIGHT_PREVIEW_ITEM && RIGHT_PREVIEW_ITEM.id === item.id) {
+          body.innerHTML = '<div class="rp-img-wrap"><video controls autoplay style="max-width:100%;max-height:100%;" src="' + url + '"></video></div>';
+        }
+      } catch (err) {
+        showToast('동영상 로드 실패: ' + (err.message || err));
+      }
+    }
+
+    function renderRightPreviewThumb(blobUrl, item, opts) {
+      const body = document.getElementById('rpBody');
+      RIGHT_PREVIEW_ROTATE = 0;
+      const extraBtn = (opts && opts.isPdf)
+        ? '<button onclick="loadFullPdfInRightPane()">📄 전체 페이지 보기</button>'
+        : ((opts && opts.isVideo) ? '<button onclick="loadFullVideoInRightPane()">▶️ 동영상 재생</button>' : '');
+      body.innerHTML =
+        '<div class="rp-img-toolbar">' +
+          '<span>' + ((opts && opts.isPdf) ? 'PDF 첫 페이지 빠른 미리보기' : '클릭: 확대/맞춤') + '</span>' +
           '<div style="display:flex;gap:5px;">' +
-            '<button onclick="rotateLeftPreviewImg()">↻ 회전</button>' +
-            '<button onclick="toggleZoomLeftPreviewImg()">🔍 확대/맞춤</button>' +
+            extraBtn +
+            '<button onclick="rotateRightPreviewImg()">↻ 회전</button>' +
+            '<button onclick="toggleZoomRightPreviewImg()">🔍 확대</button>' +
           '</div>' +
         '</div>' +
-        '<div class="lp-img-wrap">' +
-          '<img id="lpPreviewImg" src="' + blobUrl + '" alt="' + escapeHtml(item.name) + '" onclick="toggleZoomLeftPreviewImg()" />' +
+        '<div class="rp-img-wrap">' +
+          '<img id="rpPreviewImg" src="' + blobUrl + '" alt="' + escapeHtml(item.name) + '" onclick="toggleZoomRightPreviewImg()" />' +
         '</div>';
     }
 
-    function renderLeftPreviewHwpx(hwpxImgUrl, hwpxText, item) {
-      const body = document.getElementById('lpBody');
-      let inner = '<div class="lp-hwpx-wrap">';
+    function renderRightPreviewHwpx(hwpxImgUrl, hwpxText, item) {
+      const body = document.getElementById('rpBody');
+      let inner = '<div class="rp-hwpx-wrap">';
       if (hwpxImgUrl) {
         inner +=
-          '<div class="lp-hwpx-card">' +
-            '<div class="lp-hwpx-card-hd">📄 HWPX 문서 첫 페이지 미리보기</div>' +
-            '<img class="lp-hwpx-img" src="' + hwpxImgUrl + '" alt="HWPX 미리보기" />' +
+          '<div class="rp-hwpx-card">' +
+            '<div class="rp-hwpx-card-hd">📄 HWPX 문서 첫 페이지 미리보기</div>' +
+            '<img class="rp-hwpx-img" src="' + hwpxImgUrl + '" alt="HWPX 미리보기" />' +
           '</div>';
       }
       if (hwpxText) {
         inner +=
-          '<div class="lp-hwpx-card">' +
-            '<div class="lp-hwpx-card-hd">📝 본문 텍스트 미리보기</div>' +
-            '<pre class="lp-text-view">' + escapeHtml(hwpxText) + '</pre>' +
+          '<div class="rp-hwpx-card">' +
+            '<div class="rp-hwpx-card-hd">📝 본문 텍스트 미리보기</div>' +
+            '<pre class="rp-text-view">' + escapeHtml(hwpxText) + '</pre>' +
           '</div>';
       }
       if (!hwpxImgUrl && !hwpxText) {
         inner +=
-          '<div class="lp-empty">' +
+          '<div class="rp-empty">' +
             '<div style="font-size:36px;margin-bottom:8px;">📄</div>' +
             '<div style="font-weight:800;color:#334155;">' + escapeHtml(item.name) + '</div>' +
             '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">내장 미리보기 정보가 없는 HWPX 파일입니다.<br>다운로드하여 한글에서 열어 주세요.</div>' +
@@ -5476,53 +5524,146 @@
       body.innerHTML = inner;
     }
 
-    async function extractHwpxPreviewFromBlob_(blob) {
-      const JSZipCtor = await loadJsZipIfNeeded();
-      const zip = await JSZipCtor.loadAsync(blob);
-      let imgUrl = '';
-      let txt = '';
-      const imgCandidates = ['Preview/PrvImage.png', 'Preview/PrvImage.gif', 'Preview/PrvImage.jpg', 'Preview/PrvImage.jpeg'];
-      for (let i = 0; i < imgCandidates.length; i++) {
-        const f = zip.file(imgCandidates[i]);
-        if (f) {
-          const ab = await f.async('arraybuffer');
-          const mime = imgCandidates[i].endsWith('.png') ? 'image/png' : (imgCandidates[i].endsWith('.gif') ? 'image/gif' : 'image/jpeg');
-          imgUrl = URL.createObjectURL(new Blob([ab], { type: mime }));
+    async function fetchFastPreviewEntry_(item) {
+      if (RIGHT_PREVIEW_CACHE.has(item.id)) return RIGHT_PREVIEW_CACHE.get(item.id);
+      if (RIGHT_PREVIEW_INFLIGHT.has(item.id)) return RIGHT_PREVIEW_INFLIGHT.get(item.id);
+
+      const promise = (async function () {
+        // 1순위: GAS 초경량 미리보기(getFastPreview — 1200px 썸네일 / 서버내 HWPX 추출 / 64KB 텍스트)
+        try {
+          const fast = await callApi('getFastPreview', {
+            sessionToken: STATE.sessionToken,
+            fileId: item.id,
+            maxWidth: 1100
+          });
+          if (fast && fast.ok) {
+            if (fast.mode === 'thumb' && fast.base64) {
+              const bytes = base64ToUint8Array_(fast.base64);
+              const url = URL.createObjectURL(new Blob([bytes], { type: fast.imgMime || 'image/jpeg' }));
+              const entry = { kind: 'thumb', blobUrl: url, isPdf: !!fast.isPdf, isVideo: !!fast.isVideo, isImage: !!fast.isImage };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+            if (fast.mode === 'text') {
+              const entry = { kind: 'text', text: fast.text || '' };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+            if (fast.mode === 'hwpx') {
+              let imgUrl = '';
+              if (fast.imgBase64) {
+                const ib = base64ToUint8Array_(fast.imgBase64);
+                imgUrl = URL.createObjectURL(new Blob([ib], { type: fast.imgMime || 'image/png' }));
+              }
+              const entry = { kind: 'hwpx', hwpxImgUrl: imgUrl, hwpxText: fast.text || '' };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+            if (fast.mode === 'unsupported') {
+              const entry = { kind: 'unsupported' };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+          }
+        } catch (_) {
+          // 구버전 GAS(getFastPreview 미배포)일 경우 안전하게 기존 프록시 폴백
+        }
+
+        // 2순위 폴백: 소용량 이미지/텍스트/PDF만 기존 프록시로 로드
+        const ext = getFileExtLower_(item.name);
+        const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0;
+        const isPdf = ext === 'pdf';
+        const isText = ['txt', 'csv', 'json', 'md', 'log', 'xml'].indexOf(ext) >= 0;
+        if ((isImage || isPdf || isText) && Number(item.size || 0) <= 12 * 1024 * 1024) {
+          const res = await fetchFileBlobViaGasProxy(item);
+          if (res && res.blob) {
+            if (isImage) {
+              const url = URL.createObjectURL(res.blob);
+              const entry = { kind: 'thumb', blobUrl: url, isImage: true };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+            if (isPdf) {
+              const url = URL.createObjectURL(new Blob([res.blob], { type: 'application/pdf' }));
+              const entry = { kind: 'pdf_full', fullPdfUrl: url };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+            if (isText) {
+              const txt = (await res.blob.text()).slice(0, 80000);
+              const entry = { kind: 'text', text: txt };
+              putRightPreviewCache(item.id, entry);
+              return entry;
+            }
+          }
+        }
+        return { kind: 'unsupported' };
+      })();
+
+      RIGHT_PREVIEW_INFLIGHT.set(item.id, promise);
+      try {
+        return await promise;
+      } finally {
+        RIGHT_PREVIEW_INFLIGHT.delete(item.id);
+      }
+    }
+
+    function renderRightPreviewEntry_(entry, item) {
+      const body = document.getElementById('rpBody');
+      if (!body || !entry) return;
+      if (entry.kind === 'thumb') {
+        renderRightPreviewThumb(entry.blobUrl, item, entry);
+      } else if (entry.kind === 'pdf_full') {
+        body.innerHTML = '<iframe class="rp-iframe" src="' + entry.fullPdfUrl + '#toolbar=1&navpanes=0&view=FitH"></iframe>';
+      } else if (entry.kind === 'text') {
+        body.innerHTML = '<pre class="rp-text-view">' + escapeHtml(entry.text) + '</pre>';
+      } else if (entry.kind === 'hwpx') {
+        renderRightPreviewHwpx(entry.hwpxImgUrl, entry.hwpxText, item);
+      } else {
+        if (item.previewUrl) {
+          body.innerHTML = '<iframe class="rp-iframe" src="' + escapeHtml(item.previewUrl) + '"></iframe>';
+          return;
+        }
+        body.innerHTML =
+          '<div class="rp-empty">' +
+            '<div style="font-size:44px;margin-bottom:10px;">📄</div>' +
+            '<div style="font-weight:800;font-size:14px;color:#0f172a;word-break:break-all;">' + escapeHtml(item.name) + '</div>' +
+            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">미리보기 이미지를 지원하지 않는 파일입니다.</div>' +
+            '<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드하여 열기</button>' +
+          '</div>';
+      }
+    }
+
+    function prefetchNextPreviewItem_(currentItem) {
+      if (!RIGHT_PREVIEW_OPEN || !currentItem || !STATE.allItems.length) return;
+      const idx = STATE.allItems.findIndex(function (it) { return it.id === currentItem.id; });
+      if (idx < 0) return;
+      for (let i = idx + 1; i < Math.min(STATE.allItems.length, idx + 3); i++) {
+        const cand = STATE.allItems[i];
+        if (cand && !cand.isFolder && !RIGHT_PREVIEW_CACHE.has(cand.id) && !RIGHT_PREVIEW_INFLIGHT.has(cand.id)) {
+          fetchFastPreviewEntry_(cand).catch(function () {});
           break;
         }
       }
-      const txtFile = zip.file('Preview/PrvText.txt');
-      if (txtFile) {
-        const raw = await txtFile.async('string');
-        txt = String(raw || '').trim().slice(0, 12000);
-      } else {
-        const sec0 = zip.file('Contents/section0.xml');
-        if (sec0) {
-          const xml = await sec0.async('string');
-          const stripped = xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-          txt = stripped.slice(0, 6000);
-        }
-      }
-      return { hwpxImgUrl: imgUrl, hwpxText: txt };
     }
 
-    async function updateLeftPreviewPane(item) {
-      if (!LEFT_PREVIEW_OPEN || !item) return;
-      LEFT_PREVIEW_ITEM = item;
-      const reqSeq = ++LEFT_PREVIEW_REQ_SEQ;
-      const titleEl = document.getElementById('lpHeadTitle');
-      const metaEl = document.getElementById('lpMetaBar');
-      const body = document.getElementById('lpBody');
+    async function updateRightPreviewPane(item) {
+      if (!RIGHT_PREVIEW_OPEN || !item) return;
+      RIGHT_PREVIEW_ITEM = item;
+      const reqSeq = ++RIGHT_PREVIEW_REQ_SEQ;
+      const titleEl = document.getElementById('rpHeadTitle');
+      const metaEl = document.getElementById('rpMetaBar');
+      const body = document.getElementById('rpBody');
       if (!body) return;
 
       if (titleEl) {
-        titleEl.innerHTML = '👁️ ' + escapeHtml(item.name) + ' <span class="lp-kbd">Alt+P</span>';
+        titleEl.innerHTML = '👁️ ' + escapeHtml(item.name) + ' <span class="rp-kbd">Alt+P</span>';
       }
 
       if (item.isFolder) {
         if (metaEl) metaEl.textContent = '폴더 · ' + (item.modifiedTime ? formatDate(item.modifiedTime) : '');
         body.innerHTML =
-          '<div class="lp-empty">' +
+          '<div class="rp-empty">' +
             '<div style="font-size:46px;margin-bottom:10px;">📁</div>' +
             '<div style="font-weight:800;font-size:15px;color:#0f172a;">' + escapeHtml(item.name) + '</div>' +
             '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">더블클릭하면 폴더 안으로 이동합니다.</div>' +
@@ -5537,109 +5678,29 @@
         metaEl.textContent = [ext ? ext.toUpperCase() : 'FILE', szText, dtText].filter(Boolean).join(' · ');
       }
 
-      const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('image/') === 0;
-      const isPdf = ext === 'pdf' || item.mimeType === 'application/pdf';
-      const isVideo = ['mp4', 'webm', 'mov', 'm4v'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('video/') === 0;
-      const isAudio = ['mp3', 'wav', 'm4a', 'ogg'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('audio/') === 0;
-      const isText = ['txt', 'csv', 'json', 'md', 'log', 'xml', 'ini', 'py', 'js', 'css', 'html', 'htm', 'bat', 'yml', 'yaml'].indexOf(ext) >= 0 || (item.mimeType || '').indexOf('text/') === 0;
-      const isHwpx = ext === 'hwpx';
-
       // 캐시 히트 시 0ms 즉시 표시
-      const cached = LEFT_PREVIEW_CACHE.get(item.id);
-      if (cached) {
-        if (cached.kind === 'image') { renderLeftPreviewImage(cached.blobUrl, item); return; }
-        if (cached.kind === 'pdf') { body.innerHTML = '<iframe class="lp-iframe" src="' + cached.blobUrl + '#toolbar=1&navpanes=0&view=FitH"></iframe>'; return; }
-        if (cached.kind === 'video') { body.innerHTML = '<div class="lp-img-wrap"><video controls style="max-width:100%;max-height:100%;" src="' + cached.blobUrl + '"></video></div>'; return; }
-        if (cached.kind === 'audio') { body.innerHTML = '<div class="lp-empty"><div style="font-size:40px;margin-bottom:12px;">🎵</div><audio controls src="' + cached.blobUrl + '" style="width:100%;"></audio></div>'; return; }
-        if (cached.kind === 'text') { body.innerHTML = '<pre class="lp-text-view">' + escapeHtml(cached.text) + '</pre>'; return; }
-        if (cached.kind === 'hwpx') { renderLeftPreviewHwpx(cached.hwpxImgUrl, cached.hwpxText, item); return; }
-      }
-
-      // 지원하지 않는 바이너리 형식은 드라이브 previewUrl이 있으면 iframe, 없으면 안내 카드
-      if (!isImage && !isPdf && !isVideo && !isAudio && !isText && !isHwpx) {
-        if (item.previewUrl) {
-          body.innerHTML = '<iframe class="lp-iframe" src="' + escapeHtml(item.previewUrl) + '"></iframe>';
-          return;
-        }
-        body.innerHTML =
-          '<div class="lp-empty">' +
-            '<div style="font-size:44px;margin-bottom:10px;">📄</div>' +
-            '<div style="font-weight:800;font-size:14px;color:#0f172a;word-break:break-all;">' + escapeHtml(item.name) + '</div>' +
-            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;line-height:1.55;">' +
-              (ext === 'hwp'
-                ? '구형 .hwp 파일은 브라우저 직접 미리보기를 지원하지 않습니다.<br>(신형 .hwpx 및 PDF·사진은 즉시 미리보기 지원)'
-                : '이 파일 형식은 브라우저 직접 미리보기를 지원하지 않습니다.') +
-            '</div>' +
-            '<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드하여 열기</button>' +
-          '</div>';
-        return;
-      }
-
-      // 대용량 동영상/파일(35MB 초과)은 자동 수신 방지하고 버튼 제공
-      if (Number(item.size || 0) > 35 * 1024 * 1024) {
-        body.innerHTML =
-          '<div class="lp-empty">' +
-            '<div style="font-size:40px;margin-bottom:8px;">📦</div>' +
-            '<div style="font-weight:800;color:#0f172a;">' + escapeHtml(item.name) + '</div>' +
-            '<div style="font-size:12.5px;color:#64748b;margin-top:6px;">35MB 초과 대용량 파일(' + szText + ')입니다.<br>다운로드 후 PC에서 여는 것을 권장합니다.</div>' +
-            '<button class="btn btn-primary btn-sm" style="margin-top:14px;" onclick="downloadCurrentPreviewItem()">⬇️ 다운로드</button>' +
-          '</div>';
+      if (RIGHT_PREVIEW_CACHE.has(item.id)) {
+        renderRightPreviewEntry_(RIGHT_PREVIEW_CACHE.get(item.id), item);
+        prefetchNextPreviewItem_(item);
         return;
       }
 
       body.innerHTML =
-        '<div class="lp-empty">' +
+        '<div class="rp-empty">' +
           '<div class="spinner" style="margin:0 auto 12px;"></div>' +
-          '<div style="font-weight:700;color:#334155;">미리보기 불러오는 중...</div>' +
-          '<div id="lpLoadPct" style="font-size:12px;color:#64748b;margin-top:4px;">' + escapeHtml(item.name) + '</div>' +
+          '<div style="font-weight:700;color:#334155;">빠른 미리보기 불러오는 중...</div>' +
+          '<div style="font-size:12px;color:#64748b;margin-top:4px;">' + escapeHtml(item.name) + '</div>' +
         '</div>';
 
       try {
-        const res = await fetchFileBlobViaGasProxy(item, function (pct) {
-          if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
-          const pctEl = document.getElementById('lpLoadPct');
-          if (pctEl) pctEl.textContent = item.name + ' (' + pct + '%)';
-        });
-        if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
-        if (!res || !res.blob) {
-          if (res && res.directUrl) {
-            body.innerHTML = '<iframe class="lp-iframe" src="' + escapeHtml(res.directUrl) + '"></iframe>';
-            return;
-          }
-          throw new Error('미리보기 데이터를 불러올 수 없습니다.');
-        }
-
-        if (isImage) {
-          const url = URL.createObjectURL(res.blob);
-          putLeftPreviewCache(item.id, { kind: 'image', blobUrl: url });
-          renderLeftPreviewImage(url, item);
-        } else if (isPdf) {
-          const pdfBlob = new Blob([res.blob], { type: 'application/pdf' });
-          const url = URL.createObjectURL(pdfBlob);
-          putLeftPreviewCache(item.id, { kind: 'pdf', blobUrl: url });
-          body.innerHTML = '<iframe class="lp-iframe" src="' + url + '#toolbar=1&navpanes=0&view=FitH"></iframe>';
-        } else if (isVideo) {
-          const url = URL.createObjectURL(res.blob);
-          putLeftPreviewCache(item.id, { kind: 'video', blobUrl: url });
-          body.innerHTML = '<div class="lp-img-wrap"><video controls style="max-width:100%;max-height:100%;" src="' + url + '"></video></div>';
-        } else if (isAudio) {
-          const url = URL.createObjectURL(res.blob);
-          putLeftPreviewCache(item.id, { kind: 'audio', blobUrl: url });
-          body.innerHTML = '<div class="lp-empty"><div style="font-size:40px;margin-bottom:12px;">🎵</div><audio controls src="' + url + '" style="width:100%;"></audio></div>';
-        } else if (isText) {
-          const txt = (await res.blob.text()).slice(0, 300000);
-          putLeftPreviewCache(item.id, { kind: 'text', text: txt });
-          body.innerHTML = '<pre class="lp-text-view">' + escapeHtml(txt) + '</pre>';
-        } else if (isHwpx) {
-          const parsed = await extractHwpxPreviewFromBlob_(res.blob);
-          if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
-          putLeftPreviewCache(item.id, { kind: 'hwpx', hwpxImgUrl: parsed.hwpxImgUrl, hwpxText: parsed.hwpxText });
-          renderLeftPreviewHwpx(parsed.hwpxImgUrl, parsed.hwpxText, item);
-        }
+        const entry = await fetchFastPreviewEntry_(item);
+        if (reqSeq !== RIGHT_PREVIEW_REQ_SEQ) return;
+        renderRightPreviewEntry_(entry, item);
+        prefetchNextPreviewItem_(item);
       } catch (err) {
-        if (reqSeq !== LEFT_PREVIEW_REQ_SEQ) return;
+        if (reqSeq !== RIGHT_PREVIEW_REQ_SEQ) return;
         body.innerHTML =
-          '<div class="lp-empty">' +
+          '<div class="rp-empty">' +
             '<div style="font-size:34px;margin-bottom:8px;">⚠️</div>' +
             '<div style="font-weight:700;color:#dc2626;">미리보기 로드 실패</div>' +
             '<div style="font-size:12px;color:#64748b;margin-top:4px;">' + escapeHtml(err.message || String(err)) + '</div>' +
@@ -5648,10 +5709,10 @@
       }
     }
 
-    // 좌측 미리보기 창 우측 경계선 드래그 리사이즈
-    (function initLeftPreviewResizer() {
-      const resizer = document.getElementById('lpResizer');
-      const pane = document.getElementById('leftPreviewPane');
+    // 우측 미리보기 창 왼쪽 경계선 드래그 리사이즈
+    (function initRightPreviewResizer() {
+      const resizer = document.getElementById('rpResizer');
+      const pane = document.getElementById('rightPreviewPane');
       if (!resizer || !pane) return;
       let startX = 0;
       let startW = 0;
@@ -5671,7 +5732,8 @@
 
       document.addEventListener('mousemove', function (e) {
         if (!dragging) return;
-        applyPreviewPaneWidth(startW + (e.clientX - startX));
+        // 우측 패널이므로 마우스를 왼쪽(-)으로 끌수록 폭이 넓어짐
+        applyPreviewPaneWidth(startW - (e.clientX - startX));
       });
 
       document.addEventListener('mouseup', function () {
@@ -5718,7 +5780,7 @@
           STATE.lastClickedIndex = nextIdx;
           renderExplorer();
           updateBatchDock();
-          if (LEFT_PREVIEW_OPEN) updateLeftPreviewPane(nextItem);
+          if (RIGHT_PREVIEW_OPEN) updateRightPreviewPane(nextItem);
           const selEl = document.querySelector('#explorerStage .file-row.selected, #explorerStage .grid-card.selected');
           if (selEl && selEl.scrollIntoView) selEl.scrollIntoView({ block: 'nearest' });
         }
@@ -5841,7 +5903,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.6.7';
+      const APP_VERSION = '6.6.8';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 

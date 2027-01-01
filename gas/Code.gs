@@ -136,6 +136,9 @@ function doPost(e) {
       case 'getDownloadChunk':
         result = getDownloadChunk(body.sessionToken, body.fileId, body.offset, body.length);
         break;
+      case 'getFastPreview':
+        result = getFastPreview(body.sessionToken, body.fileId, body.maxWidth);
+        break;
       case 'camproDriveProxy':
         result = camproDriveProxy(body.sessionToken, body.method, body.path, body.query, body.bodyJson, !!body.isBinary);
         break;
@@ -489,22 +492,24 @@ function resolveUserRoots_(companyName, isAdmin, userScope) {
   }
 
   const isViewer = (!isAdmin && userScope && userScope.role === 'viewer');
+  const hasSelectedSubs = !!(userScope && Array.isArray(userScope.subCompanies) && userScope.subCompanies.length > 0);
+  // 하위기업을 1개도 선택하지 않았으면(subCompanies가 비어있으면) 주기업 하위 전체(신규 추가 하위기업 포함) 허용으로 간주
+  const isSubOnly = (!isAdmin && userScope && userScope.scopeMode === 'sub_only' && hasSelectedSubs);
+
   let visibleTabs = ['deploy', 'buyer', 'photo'];
   if (!isAdmin && userScope) {
     if (Array.isArray(userScope.visibleTabs) && userScope.visibleTabs.length > 0) {
       visibleTabs = userScope.visibleTabs.filter(function (k) {
         return k === 'deploy' || k === 'buyer' || k === 'photo';
       });
-      if (visibleTabs.length === 0) visibleTabs = ['deploy', 'buyer'];
-    } else if (userScope.scopeMode === 'sub_only') {
+      if (visibleTabs.length === 0) visibleTabs = ['deploy', 'buyer', 'photo'];
+    } else if (isSubOnly) {
       visibleTabs = ['deploy', 'buyer'];
     }
   }
   const showDeploy = isAdmin || visibleTabs.indexOf('deploy') !== -1;
   const showBuyer = isAdmin || visibleTabs.indexOf('buyer') !== -1;
   const showPhoto = isAdmin || visibleTabs.indexOf('photo') !== -1;
-
-  const isSubOnly = (!isAdmin && userScope && userScope.scopeMode === 'sub_only');
   const buyerLabel = isSubOnly
     ? buildSubCompanyDisplayLabel_(buyerTarget, buyerAllowedSubIds, userScope.subCompanies, '주기업 공유폴더')
     : '주기업 공유폴더';
@@ -698,7 +703,7 @@ function requireSession_(sessionToken) {
       try { cache.put('META_AUTH_UPD_MS_V666', String(metaUpdatedMs), 45); } catch (_) {}
     }
     const needRefresh = restoredFromPersistent
-      || session.authPolicyVersion !== 'v6.5.4'
+      || session.authPolicyVersion !== 'v6.6.8'
       || !session.csvUpdatedMs
       || session.csvUpdatedMs !== csvUpdatedMs
       || session.metaUpdatedMs !== metaUpdatedMs
@@ -726,7 +731,7 @@ function requireSession_(sessionToken) {
       session.roots = resolveUserRoots_(latestCompany, session.isAdmin, latestScope);
       session.csvUpdatedMs = csvUpdatedMs;
       session.metaUpdatedMs = metaUpdatedMs;
-      session.authPolicyVersion = 'v6.5.4';
+      session.authPolicyVersion = 'v6.6.8';
       cache.put(cacheKey, JSON.stringify(session), CONFIG.SESSION_TTL_SECONDS);
       if (session.keepLoggedIn) savePersistentSession_(sessionToken, session);
     }
@@ -1477,6 +1482,178 @@ function getDownloadData(sessionToken, fileId) {
     fileName: file.getName(),
     mimeType: blob.getContentType() || 'application/octet-stream',
     base64: Utilities.base64Encode(blob.getBytes()),
+  };
+}
+
+
+function getFastPreview(sessionToken, fileId, maxWidth) {
+  const session = requireSession_(sessionToken);
+  const accessRoot = assertAccessAllowed_(session, fileId, false, false);
+  const cache = CacheService.getScriptCache();
+  const targetW = Math.min(1400, Math.max(480, Number(maxWidth || 1100)));
+  const prevCacheKey = 'PREV668_' + fileId + '_' + targetW;
+  try {
+    const hit = cache.get(prevCacheKey);
+    if (hit) return JSON.parse(hit);
+  } catch (_) {}
+
+  const headers = driveApiHeaders_();
+  const metaUrl = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId)
+    + '?fields=id,name,mimeType,size,thumbnailLink&supportsAllDrives=true';
+  const mResp = UrlFetchApp.fetch(metaUrl, { method: 'get', headers: headers, muteHttpExceptions: true });
+  if (mResp.getResponseCode() < 200 || mResp.getResponseCode() >= 300) {
+    throw new Error('파일 정보를 불러올 수 없습니다 (HTTP ' + mResp.getResponseCode() + ')');
+  }
+  const meta = JSON.parse(mResp.getContentText() || '{}');
+  const fileName = String(meta.name || 'file');
+  const mime = String(meta.mimeType || 'application/octet-stream');
+  const size = Number(meta.size || 0);
+
+  if (!session.isAdmin && (!accessRoot || accessRoot.key !== 'deploy') && session.fileFilter && !matchesFileFilter_(fileName, session.fileFilter)) {
+    throw new Error('허용되지 않은 파일 형식 또는 문서입니다.');
+  }
+
+  const dotIdx = fileName.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? fileName.slice(dotIdx + 1).toLowerCase() : '';
+  const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'heic', 'heif', 'dng'].indexOf(ext) >= 0 || mime.indexOf('image/') === 0;
+  const isPdf = ext === 'pdf' || mime === 'application/pdf';
+  const isVideo = ['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].indexOf(ext) >= 0 || mime.indexOf('video/') === 0;
+  const isText = ['txt', 'csv', 'json', 'md', 'log', 'xml', 'ini', 'py', 'js', 'css', 'html', 'htm', 'bat', 'yml', 'yaml'].indexOf(ext) >= 0 || mime.indexOf('text/') === 0;
+  const isHwpx = ext === 'hwpx';
+
+  function savePreviewCache_(obj) {
+    try {
+      const s = JSON.stringify(obj);
+      if (s.length < 95000) cache.put(prevCacheKey, s, 120);
+    } catch (_) {}
+    return obj;
+  }
+
+  // 1) 텍스트/코드 파일: Range 헤더로 최대 64KB만 초고속 수신
+  if (isText) {
+    const tHeaders = driveApiHeaders_();
+    tHeaders['Range'] = 'bytes=0-65535';
+    const tResp = UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true',
+      { method: 'get', headers: tHeaders, muteHttpExceptions: true }
+    );
+    const tc = tResp.getResponseCode();
+    if (tc === 200 || tc === 206) {
+      const txt = String(tResp.getContentText('UTF-8') || '').slice(0, 60000);
+      return savePreviewCache_({
+        ok: true,
+        mode: 'text',
+        fileName: fileName,
+        mimeType: mime,
+        size: size,
+        text: txt,
+        truncated: size > 65536
+      });
+    }
+  }
+
+  // 2) HWPX 한글 문서: 서버 내부(Google 내부망)에서 ZIP 해제 후 Preview/PrvImage + PrvText(~45KB)만 초경량 추출
+  if (isHwpx && size > 0 && size <= 45 * 1024 * 1024) {
+    try {
+      const hResp = UrlFetchApp.fetch(
+        'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true',
+        { method: 'get', headers: headers, muteHttpExceptions: true }
+      );
+      if (hResp.getResponseCode() >= 200 && hResp.getResponseCode() < 300) {
+        const zipBlob = hResp.getBlob().setContentType('application/zip');
+        const entries = Utilities.unzip(zipBlob);
+        let imgBase64 = '';
+        let imgMime = 'image/png';
+        let txt = '';
+        for (let i = 0; i < entries.length; i++) {
+          const en = entries[i];
+          const nm = String(en.getName() || '').replace(/\\/g, '/');
+          const low = nm.toLowerCase();
+          if (!imgBase64 && (low === 'preview/prvimage.png' || low === 'preview/prvimage.jpg' || low === 'preview/prvimage.jpeg' || low === 'preview/prvimage.gif')) {
+            imgBase64 = Utilities.base64Encode(en.getBytes());
+            imgMime = low.endsWith('.png') ? 'image/png' : (low.endsWith('.gif') ? 'image/gif' : 'image/jpeg');
+          } else if (!txt && low === 'preview/prvtext.txt') {
+            txt = String(en.getDataAsString('UTF-8') || '').trim().slice(0, 10000);
+          }
+        }
+        if (imgBase64 || txt) {
+          return savePreviewCache_({
+            ok: true,
+            mode: 'hwpx',
+            fileName: fileName,
+            mimeType: mime,
+            size: size,
+            imgBase64: imgBase64,
+            imgMime: imgMime,
+            text: txt
+          });
+        }
+      }
+    } catch (_) {
+      // HWPX 내부 추출 실패 시 아래 thumbnailLink 폴백으로 진행
+    }
+  }
+
+  // 3) 고화질 Drive 썸네일 프록시 (사진·PDF·HWP·DOCX·XLSX·동영상 첫 화면 — 원본 대비 95% 이상 경량화)
+  if (meta.thumbnailLink) {
+    try {
+      const thumbUrl = String(meta.thumbnailLink).replace(/=s\d+[^&]*$/i, '=s' + targetW);
+      const thResp = UrlFetchApp.fetch(thumbUrl, {
+        method: 'get',
+        headers: headers,
+        muteHttpExceptions: true
+      });
+      if (thResp.getResponseCode() >= 200 && thResp.getResponseCode() < 300) {
+        const thBytes = thResp.getContent();
+        const thMime = thResp.getHeaders()['Content-Type'] || thResp.getHeaders()['content-type'] || 'image/jpeg';
+        if (thBytes && thBytes.length > 100) {
+          return savePreviewCache_({
+            ok: true,
+            mode: 'thumb',
+            fileName: fileName,
+            mimeType: mime,
+            size: size,
+            imgMime: String(thMime).split(';')[0].trim() || 'image/jpeg',
+            base64: Utilities.base64Encode(thBytes),
+            isImage: isImage,
+            isPdf: isPdf,
+            isVideo: isVideo
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 4) 썸네일이 없는 소용량 이미지(<= 3MB)는 직접 반환
+  if (isImage && size > 0 && size <= 3 * 1024 * 1024) {
+    const iResp = UrlFetchApp.fetch(
+      'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media&supportsAllDrives=true',
+      { method: 'get', headers: headers, muteHttpExceptions: true }
+    );
+    if (iResp.getResponseCode() >= 200 && iResp.getResponseCode() < 300) {
+      return savePreviewCache_({
+        ok: true,
+        mode: 'thumb',
+        fileName: fileName,
+        mimeType: mime,
+        size: size,
+        imgMime: mime || 'image/jpeg',
+        base64: Utilities.base64Encode(iResp.getContent()),
+        isImage: true,
+        isPdf: false,
+        isVideo: false
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    mode: 'unsupported',
+    fileName: fileName,
+    mimeType: mime,
+    size: size,
+    isPdf: isPdf,
+    isVideo: isVideo
   };
 }
 
