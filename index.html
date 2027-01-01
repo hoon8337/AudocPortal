@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.6.2</title>
+  <title>오독포탈 · AuDoc Portal v6.6.3</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -1017,6 +1017,7 @@
     .picker-chip-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .picker-chip-x { border: none; background: transparent; color: #64748b; cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; }
     .picker-chip-x:hover { color: #dc2626; }
+    .item-row, .item-card, .picker-row { user-select: none; -webkit-user-select: none; }
     .picker-row.checked { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
     .picker-row-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
     .picker-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1191,7 +1192,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.2</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.6.3</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1233,7 +1234,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.2 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.2</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.6.3 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.6.3</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -2638,7 +2639,7 @@
           'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
           'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
           'ontouchstart="onItemTouchStart(event, ' + idx + ')" ontouchend="onItemTouchEnd()" ontouchmove="onItemTouchEnd()">' +
-          '<div><span class="chk' + (selected ? ' checked' : '') + '" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ')"></span></div>' +
+          '<div><span class="chk' + (selected ? ' checked' : '') + '" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ', event)"></span></div>' +
           '<div class="item-main">' + thumbHtml +
             '<div class="item-title-col">' +
               '<div class="item-name" title="' + escapeHtml(item.name) + '">' + (isFavorited(item.id) ? '⭐ ' : '') + escapeHtml(item.name) + renderFolderBadgesHtml(item) + '</div>' +
@@ -2684,7 +2685,7 @@
           'ondblclick="onItemDblClick(event, ' + idx + ')" ' +
           'oncontextmenu="onItemContextMenu(event, ' + idx + ')" ' +
           'ontouchstart="onItemTouchStart(event, ' + idx + ')" ontouchend="onItemTouchEnd()" ontouchmove="onItemTouchEnd()">' +
-          '<div class="card-check-wrap" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ')">' +
+          '<div class="card-check-wrap" onclick="event.stopPropagation(); toggleItemSelect(' + idx + ', event)">' +
             '<span class="chk' + (selected ? ' checked' : '') + '"></span>' +
           '</div>' +
           '<button class="card-more-btn" title="작업 메뉴" onclick="event.stopPropagation(); openContextMenuAtButton(event, ' + idx + ')">⋮</button>' +
@@ -2737,9 +2738,27 @@
       btn.textContent = STATE.selectMode ? '✓ 선택 중' : '☑ 선택';
     }
 
-    function toggleItemSelect(idx) {
+    function selectIndexRange(fromIdx, toIdx, keepExisting) {
+      const start = Math.max(0, Math.min(fromIdx, toIdx));
+      const end = Math.min(STATE.allItems.length - 1, Math.max(fromIdx, toIdx));
+      if (!keepExisting) STATE.selectedIds.clear();
+      for (let i = start; i <= end; i++) {
+        if (STATE.allItems[i]) STATE.selectedIds.add(STATE.allItems[i].id);
+      }
+      try { const sel = window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (_) {}
+      renderExplorer();
+      updateBatchDock();
+    }
+
+    function toggleItemSelect(idx, e) {
       const item = STATE.allItems[idx];
       if (!item) return;
+      if (e && e.shiftKey && STATE.lastClickedIndex !== -1 && STATE.lastClickedIndex < STATE.allItems.length) {
+        e.preventDefault();
+        // 체크박스 Shift+클릭: 기존 선택을 유지하면서 기준점~현재까지 연속 범위 선택
+        selectIndexRange(STATE.lastClickedIndex, idx, true);
+        return;
+      }
       if (STATE.selectedIds.has(item.id)) STATE.selectedIds.delete(item.id);
       else STATE.selectedIds.add(item.id);
       STATE.lastClickedIndex = idx;
@@ -2755,35 +2774,37 @@
 
       const isMobile = window.innerWidth <= 780;
 
+      // 1) Shift + 클릭: 선택 모드 여부와 무관하게 항상 연속 범위 선택! (Ctrl+Shift면 기존 선택 유지 + 범위 추가)
+      if (e.shiftKey) {
+        e.preventDefault();
+        const anchor = (STATE.lastClickedIndex !== -1 && STATE.lastClickedIndex < STATE.allItems.length)
+          ? STATE.lastClickedIndex
+          : idx;
+        if (STATE.lastClickedIndex === -1) STATE.lastClickedIndex = idx;
+        selectIndexRange(anchor, idx, !!(e.ctrlKey || e.metaKey || STATE.selectMode));
+        return;
+      }
+
+      // 2) Ctrl(Cmd) + 클릭: 기존 선택을 유지하며 해당 항목만 부분 선택/해제 토글!
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        toggleItemSelect(idx);
+        return;
+      }
+
+      // 3) 선택 모드 활성화 시 일반 클릭도 부분 선택 토글
       if (STATE.selectMode) {
         toggleItemSelect(idx);
         return;
       }
 
-      if (e.shiftKey && STATE.lastClickedIndex !== -1) {
-        const start = Math.min(STATE.lastClickedIndex, idx);
-        const end = Math.max(STATE.lastClickedIndex, idx);
-        if (!e.ctrlKey && !e.metaKey) STATE.selectedIds.clear();
-        for (let i = start; i <= end; i++) {
-          STATE.selectedIds.add(STATE.allItems[i].id);
-        }
-        renderExplorer();
-        updateBatchDock();
-        return;
-      }
-
-      if (e.ctrlKey || e.metaKey) {
-        toggleItemSelect(idx);
-        return;
-      }
-
-      // Mobile single tap opens directly when not in selectMode (CamPro feel!)
+      // 4) 모바일 단독 탭은 바로 열기
       if (isMobile) {
         openItemByIndex(idx);
         return;
       }
 
-      // PC Explorer single click selects item
+      // 5) PC 윈도우 탐색기 일반 클릭: 단일 선택 및 Shift 기준점 설정
       STATE.selectedIds.clear();
       STATE.selectedIds.add(item.id);
       STATE.lastClickedIndex = idx;
@@ -4345,6 +4366,7 @@
       STATE.picker.items = items.map(function (it) { return { id: it.id, name: it.name, isFolder: !!it.isFolder }; });
       STATE.picker.rootKey = editableRoots.indexOf(STATE.rootKey) !== -1 ? STATE.rootKey : editableRoots[0];
       STATE.picker.selectedTargets = {};
+      STATE.picker.lastClickedIdx = -1;
 
       document.getElementById('pickerTitle').textContent =
         isCopy
@@ -4409,19 +4431,39 @@
       tray.innerHTML = html;
     }
 
-    function togglePickerTarget(folderId, folderName) {
+    function togglePickerTarget(folderId, folderName, idx, e) {
       if (STATE.picker.mode !== 'copy' || !folderId) return;
-      if (STATE.picker.selectedTargets[folderId]) {
-        delete STATE.picker.selectedTargets[folderId];
+      const parentTrail = (STATE.picker.breadcrumbs || []).slice(-1).map(function (b) { return b.name; }).join('/');
+      if (e && e.shiftKey && typeof idx === 'number' && STATE.picker.lastClickedIdx >= 0) {
+        e.preventDefault();
+        const movingIds = new Set(STATE.picker.items.filter(function (x) { return x.isFolder; }).map(function (x) { return x.id; }));
+        const available = (STATE.picker.folders || []).filter(function (f) { return !movingIds.has(f.id); });
+        const start = Math.max(0, Math.min(STATE.picker.lastClickedIdx, idx));
+        const end = Math.min(available.length - 1, Math.max(STATE.picker.lastClickedIdx, idx));
+        for (let i = start; i <= end; i++) {
+          const f = available[i];
+          if (!f) continue;
+          STATE.picker.selectedTargets[f.id] = {
+            id: f.id,
+            name: f.name,
+            pathLabel: parentTrail ? (parentTrail + ' › ' + f.name) : f.name,
+            rootKey: STATE.picker.rootKey
+          };
+        }
+        try { const sel = window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (_) {}
       } else {
-        const parentTrail = (STATE.picker.breadcrumbs || []).slice(-1).map(function (b) { return b.name; }).join('/');
-        const pathLabel = parentTrail ? (parentTrail + ' › ' + folderName) : folderName;
-        STATE.picker.selectedTargets[folderId] = {
-          id: folderId,
-          name: folderName,
-          pathLabel: pathLabel,
-          rootKey: STATE.picker.rootKey
-        };
+        if (STATE.picker.selectedTargets[folderId]) {
+          delete STATE.picker.selectedTargets[folderId];
+        } else {
+          const pathLabel = parentTrail ? (parentTrail + ' › ' + folderName) : folderName;
+          STATE.picker.selectedTargets[folderId] = {
+            id: folderId,
+            name: folderName,
+            pathLabel: pathLabel,
+            rootKey: STATE.picker.rootKey
+          };
+        }
+        if (typeof idx === 'number') STATE.picker.lastClickedIdx = idx;
       }
       renderPickerSelectedTray();
       renderPickerList();
@@ -4505,6 +4547,7 @@
       STATE.picker.folderId = data.currentFolder ? data.currentFolder.id : '';
       STATE.picker.breadcrumbs = data.breadcrumbs || [];
       STATE.picker.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.picker.lastClickedIdx = -1;
       renderPickerCrumbs();
       renderPickerList();
     }
@@ -4569,13 +4612,13 @@
         return;
       }
       if (isCopy) {
-        list.innerHTML = available.map(function (f) {
+        list.innerHTML = available.map(function (f, idx) {
           const checked = !!STATE.picker.selectedTargets[f.id];
           const safeId = escapeHtml(f.id);
           const safeNameAttr = escapeHtml(f.name).replace(/'/g, '&#39;');
           return '<div class="picker-row' + (checked ? ' checked' : '') + '" ' +
             'onmouseenter="prefetchPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')" ' +
-            'onclick="togglePickerTarget(\'' + safeId + '\', \'' + safeNameAttr + '\')" ' +
+            'onclick="togglePickerTarget(\'' + safeId + '\', \'' + safeNameAttr + '\', ' + idx + ', event)" ' +
             'ondblclick="event.stopPropagation(); loadPickerFolder(STATE.picker.rootKey, \'' + safeId + '\')">' +
             '<div class="picker-row-left">' +
               '<span class="chk' + (checked ? ' checked' : '') + '"></span>' +
@@ -5528,6 +5571,23 @@
         if (STATE.selectedIds.size && STATE.canEdit) { e.preventDefault(); handleBatchDelete(); }
       } else if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowUp')) {
         if (STATE.breadcrumbs.length > 1) { e.preventDefault(); goUpFolder(); }
+      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && STATE.allItems.length) {
+        e.preventDefault();
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const baseIdx = (STATE.lastClickedIndex !== -1 && STATE.lastClickedIndex < STATE.allItems.length) ? STATE.lastClickedIndex : 0;
+        const curFocus = (typeof STATE.cursorIndex === 'number' && STATE.cursorIndex >= 0 && STATE.cursorIndex < STATE.allItems.length) ? STATE.cursorIndex : baseIdx;
+        const nextIdx = Math.max(0, Math.min(STATE.allItems.length - 1, curFocus + delta));
+        STATE.cursorIndex = nextIdx;
+        if (e.shiftKey) {
+          if (STATE.lastClickedIndex === -1) STATE.lastClickedIndex = baseIdx;
+          selectIndexRange(STATE.lastClickedIndex, nextIdx, !!(e.ctrlKey || e.metaKey));
+        } else {
+          STATE.selectedIds.clear();
+          STATE.selectedIds.add(STATE.allItems[nextIdx].id);
+          STATE.lastClickedIndex = nextIdx;
+          renderExplorer();
+          updateBatchDock();
+        }
       } else if (e.key === 'Escape') {
         closeContextMenu();
         clearSelection();
@@ -5626,7 +5686,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.6.2';
+      const APP_VERSION = '6.6.3';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 

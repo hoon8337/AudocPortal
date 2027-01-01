@@ -1,7 +1,7 @@
 {
-  "version": "6.6.2",
-  "exeFileName": "AuDoc_Drive_Portal_v6.6.2.exe",
+  "version": "6.6.3",
+  "exeFileName": "AuDoc_Drive_Portal_v6.6.3.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "PC 앱 단일·다중 파일 다운로드 시 저장 폴더 직접 선택(구버전 exe 완벽 호환) · 상단 다운로드 트레이 정확한 저장 경로 표시 및 클릭 즉시 탐색기 열기"
+  "notes": "윈도우 탐색기 동일 Shift 연속선택 · Ctrl 부분선택 완벽 지원(행·체크박스·선택모드·키보드 Shift+방향키·다중복사 폴더모달 모두 적용)"
 }
