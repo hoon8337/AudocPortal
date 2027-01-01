@@ -1,7 +1,7 @@
 {
-  "version": "6.5.1",
-  "exeFileName": "AuDoc_Drive_Portal_v6.5.1.exe",
+  "version": "6.6.6",
+  "exeFileName": "AuDoc_Drive_Portal_v6.6.6.exe",
   "updatedAt": "2027-01-01",
   "forceUpdate": false,
-  "notes": "자동 로그인 유지(30일) 체크박스 추가 · GAS 30일 영구 세션 · PC 앱 WebView2 프로필 고정 및 업데이트 시 로그아웃 방지"
+  "notes": "구버전 위치 클릭 재다운로드 버그 제거 · 다중 파일 다운로드 폴더 일괄 병렬 저장 · 대용량 4중 병렬 청크 및 GAS 캐싱 속도 최적화"
 }
