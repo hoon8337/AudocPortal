@@ -13,6 +13,7 @@ const CONFIG = {
     AUDOC_BUYERS: '1Ihh9SvkviB85xsq1bWbHDpxkY34m73qA',  // 1_1.AuDoc 구매업체
     PHOTO_SHARE: '1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq',   // 5.1.PHOTO(기업체)
     PATCH_PORTAL: '1_-yE5fd653lt36zk1SG7b1GZi3mYG4A4',  // 13.1.Patch_AuDocPortal
+    PROGRAM_PORTAL: '1JxvrsuUz8Kha8Y_qX512fdyBrezKqL1m', // 10.Program > 12,AuDocPortal
   },
 
   ADMIN_EMAILS: [
@@ -171,6 +172,9 @@ function doPost(e) {
         break;
       case 'downloadPatchChunk':
         result = downloadPatchChunk(body.fileId, body.offset, body.length);
+        break;
+      case 'ciInitDriveUpload':
+        result = ciInitDriveUpload(body.deploySecret, body.target, body.fileName, body.mimeType);
         break;
       case 'getClientPortalInfo':
         result = getClientPortalInfo(body.token, body.pin);
@@ -3654,5 +3658,101 @@ function getCamproOtaPackage(requestedVersion, acceptGzip) {
     sha256: computedSha256,
     size: htmlText.length,
     html: htmlText,
+  };
+}
+
+/* ============================================================================
+ * CI/CD (GitHub Actions) 전용 구글 드라이브 직통 업로드 세션 발급 (v6.7.3)
+ * - rclone/Google Cloud OAuth 없이 기존 GAS 계정 권한으로 Resumable Upload URL 발급
+ * - 스크립트 속성 'CI_DEPLOY_SECRET'과 GitHub Secret 'AUDOC_DEPLOY_SECRET' 일치 검증
+ * ============================================================================ */
+function ciInitDriveUpload(deploySecret, target, fileName, mimeType) {
+  const expected = String(PropertiesService.getScriptProperties().getProperty('CI_DEPLOY_SECRET') || '').trim();
+  if (!expected) {
+    throw new Error('GAS 스크립트 속성(CI_DEPLOY_SECRET)이 아직 설정되지 않았습니다.');
+  }
+  const provided = String(deploySecret || '').trim();
+  if (!provided || provided !== expected) {
+    throw new Error('배포 비밀번호(AUDOC_DEPLOY_SECRET)가 일치하지 않습니다.');
+  }
+
+  const targetKey = String(target || '').trim().toLowerCase();
+  const folderMap = {
+    program: CONFIG.FOLDERS.PROGRAM_PORTAL, // 10.Program > 12,AuDocPortal
+    patch: CONFIG.FOLDERS.PATCH_PORTAL,     // 13.1.Patch_AuDocPortal
+  };
+  const folderId = folderMap[targetKey];
+  if (!folderId) {
+    throw new Error('허용되지 않은 업로드 대상 폴더입니다: ' + targetKey);
+  }
+
+  const safeName = String(fileName || '').replace(/[\\/]+/g, '').trim();
+  if (!safeName || safeName.indexOf('..') !== -1) {
+    throw new Error('유효하지 않은 파일명입니다.');
+  }
+  if (!/\.(exe|json|apk|zip)$/i.test(safeName)) {
+    throw new Error('허용되지 않은 파일 확장자입니다: ' + safeName);
+  }
+
+  const contentType = String(mimeType || 'application/octet-stream').trim();
+
+  // 동일 파일명이 이미 있으면 덮어쓰기(PATCH), 없으면 신규 생성(POST)
+  let existingId = '';
+  try {
+    const children = driveApiListChildrenFast_(folderId, false);
+    for (let i = 0; i < children.length; i++) {
+      if (String(children[i].name || '').toLowerCase() === safeName.toLowerCase()) {
+        existingId = children[i].id;
+        break;
+      }
+    }
+  } catch (e) {}
+
+  let initUrl = '';
+  let method = 'post';
+  let metaPayload = {};
+  if (existingId) {
+    initUrl = 'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(existingId) + '?uploadType=resumable&supportsAllDrives=true';
+    method = 'patch';
+    metaPayload = { name: safeName };
+  } else {
+    initUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true';
+    method = 'post';
+    metaPayload = { name: safeName, parents: [folderId] };
+  }
+
+  const headers = driveApiHeaders_();
+  headers['X-Upload-Content-Type'] = contentType;
+
+  const resp = UrlFetchApp.fetch(initUrl, {
+    method: method,
+    contentType: 'application/json; charset=UTF-8',
+    headers: headers,
+    payload: JSON.stringify(metaPayload),
+    muteHttpExceptions: true,
+  });
+
+  const code = resp.getResponseCode();
+  if (code < 200 || code >= 300) {
+    throw new Error('Drive 업로드 세션 발급 실패 (HTTP ' + code + '): ' + resp.getContentText().slice(0, 300));
+  }
+
+  const respHeaders = resp.getAllHeaders ? resp.getAllHeaders() : resp.getHeaders();
+  let uploadUrl = '';
+  for (const k in respHeaders) {
+    if (String(k).toLowerCase() === 'location') {
+      uploadUrl = Array.isArray(respHeaders[k]) ? respHeaders[k][0] : String(respHeaders[k]);
+      break;
+    }
+  }
+  if (!uploadUrl) {
+    throw new Error('Drive Resumable Upload URL(Location 헤더)을 받지 못했습니다.');
+  }
+
+  return {
+    uploadUrl: uploadUrl,
+    folderId: folderId,
+    fileName: safeName,
+    mode: existingId ? 'update' : 'create',
   };
 }
