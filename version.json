@@ -1,6 +1,6 @@
 {
-  "version": "6.7.1",
+  "version": "6.7.2",
   "updatedAt": "2027-01-02",
-  "notes": "v6.7.1: 캠프로 소용량 사진(4MB 이하) 1회 원샷 멀티파트 업로드(camproUploadSingle) 추가 및 camproUploadChunk 동기 활동로그 지연(+1.5초) 제거로 업로드 속도 3~4배 가속",
+  "notes": "v6.7.2: 캠프로 OTA 매니페스트 60초 캐싱 및 Gzip 압축 전송(전송량 75% 절감) 추가 · 원샷 업로드(camproUploadSingle) 유지",
   "releaseDate": "2027-01-02"
 }

@@ -155,7 +155,7 @@ function doPost(e) {
         result = checkCamproUpdate(body.currentVersion, body.builtinVersion);
         break;
       case 'getCamproOtaPackage':
-        result = getCamproOtaPackage(body.version);
+        result = getCamproOtaPackage(body.version, !!body.acceptGzip);
         break;
       case 'listItemsForDownload':
         result = listItemsForDownload(body.sessionToken, body.items);
@@ -3566,6 +3566,16 @@ function findLatestFileByNameInFolder_(folder, exactName) {
 }
 
 function checkCamproUpdate(currentVersion, builtinVersion) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'CAMPRO_OTA_MANIFEST_V2';
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      const obj = JSON.parse(cached);
+      if (obj && obj.ok) return obj;
+    }
+  } catch (e) {}
+
   const folder = DriveApp.getFolderById(CAMPRO_OTA_FOLDER_ID_);
   const manifestFile = findLatestFileByNameInFolder_(folder, 'campro_ota_manifest.json');
   if (!manifestFile) {
@@ -3586,7 +3596,7 @@ function checkCamproUpdate(currentVersion, builtinVersion) {
   if (!remoteVer) {
     throw new Error('campro_ota_manifest.json에 version 필드가 없습니다.');
   }
-  return {
+  const out = {
     ok: true,
     available: true,
     source: 'gas',
@@ -3598,9 +3608,11 @@ function checkCamproUpdate(currentVersion, builtinVersion) {
     releasedAt: String(manifest.releasedAt || manifestFile.getLastUpdated().toISOString().slice(0, 10)),
     apkUrl: String(manifest.apkUrl || '').trim(),
   };
+  try { cache.put(cacheKey, JSON.stringify(out), 60); } catch (e) {}
+  return out;
 }
 
-function getCamproOtaPackage(requestedVersion) {
+function getCamproOtaPackage(requestedVersion, acceptGzip) {
   const folder = DriveApp.getFolderById(CAMPRO_OTA_FOLDER_ID_);
   const manifestFile = findLatestFileByNameInFolder_(folder, 'campro_ota_manifest.json');
   let manifest = {};
@@ -3621,9 +3633,24 @@ function getCamproOtaPackage(requestedVersion) {
   if (expectedSha256 && expectedSha256 !== computedSha256) {
     throw new Error('서버 OTA 파일의 SHA-256 무결성 해시가 일치하지 않습니다.');
   }
+  const verStr = String(manifest.version || requestedVersion || '').replace(/^v/i, '').trim();
+  if (acceptGzip) {
+    try {
+      const gzBlob = Utilities.gzip(Utilities.newBlob(htmlText, 'text/html; charset=UTF-8', 'campro_app.html'));
+      const gzB64 = Utilities.base64Encode(gzBlob.getBytes());
+      return {
+        ok: true,
+        version: verStr,
+        sha256: computedSha256,
+        size: htmlText.length,
+        encoding: 'gzip-base64',
+        htmlGzipBase64: gzB64,
+      };
+    } catch (gzErr) {}
+  }
   return {
     ok: true,
-    version: String(manifest.version || requestedVersion || '').replace(/^v/i, '').trim(),
+    version: verStr,
     sha256: computedSha256,
     size: htmlText.length,
     html: htmlText,
