@@ -1,6 +1,6 @@
 {
-  "version": "6.7.3",
+  "version": "6.8.0",
   "updatedAt": "2027-01-02",
-  "notes": "v6.7.3: PC 앱 상단 창 타이틀바 실시간 버전 동기화(set_window_title) · 자가 패치 시 옛 버전 실행파일명 자동 갱신 및 바로가기 동기화 · 업데이트 확인 시 PC 실행기 패치 동시 점검",
-  "releaseDate": "2027-01-02"
+  "releaseDate": "2027-01-02",
+  "notes": "v6.8.0: 구글 드라이브 OTA 자동 업데이트 로더 도입 (13.1.Patch_AuDocPortal에 portal_app.html·portal_client_app.html 업로드만으로 GitHub 업로드 없이 웹·모바일·PC앱 즉시 반영)"
 }

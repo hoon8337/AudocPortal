@@ -2,8 +2,87 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <script id="audocOtaBoot">
+    (function () {
+      var BUILTIN_VER = '6.8.0';
+      var OTA_CACHE = 'audoc-portal-ota-v1';
+      var OTA_DB = 'AudocPortalOTA';
+      var OTA_KEY = 'portal_html';
+      var OTA_VER_KEY = 'audoc_portal_ota_ver';
+      var OTA_CRASH_KEY = 'audoc_portal_ota_boot_fails';
+
+      function cmpVer(a, b) {
+        var pa = String(a || '0').replace(/^v/i, '').split('.').map(Number);
+        var pb = String(b || '0').replace(/^v/i, '').split('.').map(Number);
+        var len = Math.max(pa.length, pb.length);
+        for (var i = 0; i < len; i++) {
+          var na = isNaN(pa[i]) ? 0 : pa[i];
+          var nb = isNaN(pb[i]) ? 0 : pb[i];
+          if (na > nb) return 1;
+          if (na < nb) return -1;
+        }
+        return 0;
+      }
+
+      function clearAllOta() {
+        try { localStorage.removeItem(OTA_VER_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(OTA_CRASH_KEY); } catch (e) {}
+        try { if (window.caches) caches.delete(OTA_CACHE); } catch (e) {}
+        try { if (window.indexedDB) indexedDB.deleteDatabase(OTA_DB); } catch (e) {}
+      }
+
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('no_ota') === '1') {
+          clearAllOta();
+          return;
+        }
+      } catch (e) {}
+
+      if (window.__AUDOC_OTA_BOOTED__) return;
+
+      // Layer 2 fallback: if SW has not intercepted yet, boot cached Drive OTA HTML from IndexedDB
+      try {
+        var savedVer = localStorage.getItem(OTA_VER_KEY) || '';
+        if (savedVer && cmpVer(savedVer, BUILTIN_VER) > 0 && window.indexedDB) {
+          var fails = parseInt(sessionStorage.getItem(OTA_CRASH_KEY) || '0', 10) || 0;
+          if (fails >= 2) {
+            clearAllOta();
+            return;
+          }
+          sessionStorage.setItem(OTA_CRASH_KEY, String(fails + 1));
+          setTimeout(function () {
+            try { sessionStorage.removeItem(OTA_CRASH_KEY); } catch (e) {}
+          }, 3500);
+
+          var req = indexedDB.open(OTA_DB, 1);
+          req.onupgradeneeded = function () {
+            var db = req.result;
+            if (!db.objectStoreNames.contains('packages')) db.createObjectStore('packages');
+          };
+          req.onsuccess = function () {
+            try {
+              var db = req.result;
+              if (!db.objectStoreNames.contains('packages')) return;
+              var tx = db.transaction('packages', 'readonly');
+              var getReq = tx.objectStore('packages').get(OTA_KEY);
+              getReq.onsuccess = function () {
+                var html = getReq.result;
+                if (typeof html === 'string' && html.length > 50000 && html.indexOf('</html>') !== -1) {
+                  window.__AUDOC_OTA_BOOTED__ = true;
+                  document.open();
+                  document.write(html);
+                  document.close();
+                }
+              };
+            } catch (e) {}
+          };
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.7.3</title>
+  <title>오독포탈 · AuDoc Portal v6.8.0</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -1416,7 +1495,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.7.3</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.8.0</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1458,7 +1537,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.7.3 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.7.3</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.8.0 (클릭 시 드라이브 OTA 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.8.0</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -5903,7 +5982,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.7.3';
+      const APP_VERSION = '6.8.0';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
@@ -5920,21 +5999,134 @@
         return 0;
       }
 
-      window.forceRefreshPortalApp = async function () {
-        showToast('⚡ 최신 버전으로 업데이트하는 중...');
+      const PORTAL_OTA_CACHE_NAME = 'audoc-portal-ota-v1';
+      const PORTAL_OTA_DB_NAME = 'AudocPortalOTA';
+      const PORTAL_OTA_VER_KEY = 'audoc_portal_ota_ver';
+      let otaDownloadedVersion = '';
+      let otaDownloading = false;
+
+      async function sha256HexClient(text) {
+        if (!window.crypto || !crypto.subtle) return '';
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text || '')));
+        return Array.from(new Uint8Array(buf)).map(function (b) {
+          return (b < 16 ? '0' : '') + b.toString(16);
+        }).join('');
+      }
+
+      async function gunzipBase64ToText(b64) {
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const ds = new DecompressionStream('gzip');
+        const stream = new Blob([bytes]).stream().pipeThrough(ds);
+        return await new Response(stream).text();
+      }
+
+      function savePortalOtaToIdb(key, html) {
+        return new Promise(function (resolve) {
+          if (!window.indexedDB) { resolve(false); return; }
+          try {
+            const req = indexedDB.open(PORTAL_OTA_DB_NAME, 1);
+            req.onupgradeneeded = function () {
+              const db = req.result;
+              if (!db.objectStoreNames.contains('packages')) db.createObjectStore('packages');
+            };
+            req.onsuccess = function () {
+              try {
+                const db = req.result;
+                const tx = db.transaction('packages', 'readwrite');
+                tx.objectStore('packages').put(html, key);
+                tx.oncomplete = function () { resolve(true); };
+                tx.onerror = function () { resolve(false); };
+              } catch (e) { resolve(false); }
+            };
+            req.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      }
+
+      async function savePortalOtaToCache(cacheKey, html, version) {
+        if (!window.caches) return false;
         try {
-          if ('serviceWorker' in navigator) {
+          const cache = await caches.open(PORTAL_OTA_CACHE_NAME);
+          const res = new Response(html, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'X-Audoc-Ota-Version': String(version || ''),
+              'Cache-Control': 'no-store'
+            }
+          });
+          await cache.put(cacheKey, res);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function downloadAndStagePortalOta(targetVer, expectedSha) {
+        if (otaDownloading) return false;
+        otaDownloading = true;
+        try {
+          const canGzip = typeof DecompressionStream !== 'undefined';
+          const pkg = await callApi('getPortalOtaPackage', {
+            target: 'portal',
+            version: targetVer,
+            acceptGzip: canGzip
+          });
+          let htmlText = '';
+          if (pkg.encoding === 'gzip-base64' && pkg.htmlGzipBase64) {
+            htmlText = await gunzipBase64ToText(pkg.htmlGzipBase64);
+          } else if (pkg.html) {
+            htmlText = pkg.html;
+          }
+          if (!htmlText || htmlText.length < 50000 || htmlText.indexOf('</html>') === -1) {
+            throw new Error('수신된 OTA 파일이 불완전합니다.');
+          }
+          const wantSha = String(expectedSha || pkg.sha256 || '').trim().toLowerCase();
+          if (wantSha) {
+            const gotSha = await sha256HexClient(htmlText);
+            if (gotSha && gotSha !== wantSha) {
+              throw new Error('OTA 파일 무결성(SHA-256) 검증에 실패했습니다.');
+            }
+          }
+          const finalVer = String(pkg.version || targetVer || '').replace(/^v/i, '').trim();
+          await Promise.all([
+            savePortalOtaToCache('./index.html', htmlText, finalVer),
+            savePortalOtaToIdb('portal_html', htmlText)
+          ]);
+          try {
+            localStorage.setItem(PORTAL_OTA_VER_KEY, finalVer);
+            sessionStorage.removeItem('audoc_portal_ota_boot_fails');
+          } catch (e) {}
+          otaDownloadedVersion = finalVer;
+          return true;
+        } finally {
+          otaDownloading = false;
+        }
+      }
+
+      window.forceRefreshPortalApp = async function (preserveOta) {
+        const keepOta = (preserveOta !== false) && !!(otaDownloadedVersion || localStorage.getItem(PORTAL_OTA_VER_KEY));
+        showToast(keepOta ? '⚡ 드라이브 OTA 최신 버전을 적용하는 중...' : '⚡ 최신 버전으로 새로고침하는 중...');
+        try {
+          if (window.caches && caches.keys) {
+            const keys = await caches.keys();
+            await Promise.all(
+              keys
+                .filter(function (k) { return !keepOta || k !== PORTAL_OTA_CACHE_NAME; })
+                .map(function (k) { return caches.delete(k); })
+            );
+          }
+          if (!keepOta && 'serviceWorker' in navigator) {
             const regs = await navigator.serviceWorker.getRegistrations();
             for (let i = 0; i < regs.length; i++) {
               await regs[i].unregister();
             }
           }
-          if (window.caches && caches.keys) {
-            const keys = await caches.keys();
-            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
-          }
         } catch (err) {}
         const url = new URL(window.location.href);
+        url.searchParams.delete('no_ota');
         url.searchParams.set('v', String(Date.now()));
         window.location.replace(url.toString());
       };
@@ -5944,74 +6136,99 @@
         if (!manual && (now - lastUpdateCheckAt < 60000)) return;
         lastUpdateCheckAt = now;
 
+        if (manual && otaDownloadedVersion && compareVersions(otaDownloadedVersion, APP_VERSION) > 0) {
+          await window.forceRefreshPortalApp(true);
+          return;
+        }
         if (manual && latestDetectedVersion && compareVersions(latestDetectedVersion, APP_VERSION) > 0) {
-          await window.forceRefreshPortalApp();
+          await window.forceRefreshPortalApp(false);
           return;
         }
 
         const btn = document.getElementById('btnCheckUpdate');
         if (manual && btn) btn.disabled = true;
-        if (manual) showToast('🔄 최신 버전을 확인하고 있습니다...');
+        if (manual) showToast('🔄 구글 드라이브 OTA 최신 버전을 확인하고 있습니다...');
 
+        let handledByDriveOta = false;
         try {
-          const res = await fetch('./version.json?t=' + now, { cache: 'no-store' });
-          if (!res.ok) throw new Error('버전 정보 조회 실패');
-          const info = await res.json();
-          const remoteVer = String(info.version || '').trim();
-          if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
-            latestDetectedVersion = remoteVer;
-            const badge = document.getElementById('appVersionBadge');
-            if (badge) {
-              badge.classList.add('has-update');
-              badge.textContent = '🚀 v' + remoteVer + ' 업데이트';
-              badge.title = '새 버전(v' + remoteVer + ') 발견! 클릭하면 즉시 업데이트됩니다.';
-            }
-            const banner = document.getElementById('updateBanner');
-            const bannerTxt = document.getElementById('updateBannerText');
-            if (banner && bannerTxt) {
-              bannerTxt.textContent = '✨ 새 버전(v' + remoteVer + ')이 준비되었습니다!' + (info.notes ? (' — ' + info.notes) : '');
-              banner.classList.add('visible');
-            }
-            if (manual) {
-              if (confirm('새 버전(v' + remoteVer + ')이 있습니다.\n지금 바로 최신 버전으로 업데이트하시겠습니까?')) {
-                await window.forceRefreshPortalApp();
+          // 1순위: 구글 드라이브 OTA (13.1.Patch_AuDocPortal/portal_ota_manifest.json)
+          const otaInfo = await callApi('checkPortalOtaUpdate', {
+            currentVersion: APP_VERSION,
+            force: !!manual
+          });
+          if (otaInfo && otaInfo.available && otaInfo.version && compareVersions(otaInfo.version, APP_VERSION) > 0) {
+            handledByDriveOta = true;
+            latestDetectedVersion = otaInfo.version;
+            if (manual) showToast('⬇️ 드라이브에서 v' + otaInfo.version + ' 자동 수신 중...');
+            const staged = await downloadAndStagePortalOta(otaInfo.version, otaInfo.sha256);
+            if (staged) {
+              const badge = document.getElementById('appVersionBadge');
+              if (badge) {
+                badge.classList.add('has-update');
+                badge.textContent = '🚀 v' + otaInfo.version + ' 적용';
+                badge.title = '구글 드라이브 OTA v' + otaInfo.version + ' 준비 완료! 클릭 시 즉시 적용됩니다.';
               }
-            }
-          } else {
-            if (manual) {
-              let pcPatchStarted = false;
-              if (isHybridPcApp()) {
-                pcPatchStarted = await window.checkPcExePatch(true);
-              }
-              if (!pcPatchStarted) {
-                let pcVerMsg = '';
-                if (isHybridPcApp() && window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_app_info === 'function') {
-                  try {
-                    const appInfo = await window.pywebview.api.get_app_info();
-                    if (appInfo && appInfo.pcVersion && compareVersions(APP_VERSION, appInfo.pcVersion) > 0) {
-                      pcVerMsg = ' (PC 실행기 v' + appInfo.pcVersion + ' — 최신 .exe 교체 시 상단 창 제목·파일명도 동기화됩니다)';
-                    }
-                  } catch (e) {}
+              const banner = document.getElementById('updateBanner');
+              const bannerTxt = document.getElementById('updateBannerText');
+              if (banner && bannerTxt) {
+                bannerTxt.textContent = '✨ 드라이브 OTA 새 버전(v' + otaInfo.version + ') 수신 완료!' + (otaInfo.notes ? (' — ' + otaInfo.notes) : '');
+                const bBtn = banner.querySelector('.update-banner-btn');
+                if (bBtn) {
+                  bBtn.textContent = '⚡ 지금 즉시 적용';
+                  bBtn.onclick = function () { window.forceRefreshPortalApp(true); };
                 }
-                showToast('✅ 현재 최신 버전(v' + APP_VERSION + ')입니다.' + pcVerMsg);
+                banner.classList.add('visible');
               }
-              // 이미 최신이라도 캐시 동기화가 필요할 수 있으므로 SW 업데이트 트리거
-              if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistration().then(function (reg) {
-                  if (reg && reg.update) reg.update().catch(function () {});
-                }).catch(function () {});
+              if (manual) {
+                if (confirm('구글 드라이브 OTA 새 버전(v' + otaInfo.version + ')을 받았습니다.\n지금 바로 적용할까요?')) {
+                  await window.forceRefreshPortalApp(true);
+                }
               }
             }
           }
-        } catch (err) {
-          if (manual) {
-            if (confirm('버전 서버 확인에 실패했습니다. 캐시를 비우고 지금 바로 새로고침할까요?')) {
-              await window.forceRefreshPortalApp();
-            }
-          }
-        } finally {
-          if (manual && btn) btn.disabled = false;
+        } catch (otaErr) {
+          // 드라이브 OTA 조회 실패 시 아래 GitHub version.json 폴백으로 자연스럽게 진행
         }
+
+        if (!handledByDriveOta) {
+          try {
+            // 2순위 폴백: GitHub Pages version.json 확인
+            const res = await fetch('./version.json?t=' + now, { cache: 'no-store' });
+            if (!res.ok) throw new Error('버전 정보 조회 실패');
+            const info = await res.json();
+            const remoteVer = String(info.version || '').trim();
+            if (remoteVer && compareVersions(remoteVer, APP_VERSION) > 0) {
+              latestDetectedVersion = remoteVer;
+              const badge = document.getElementById('appVersionBadge');
+              if (badge) {
+                badge.classList.add('has-update');
+                badge.textContent = '🚀 v' + remoteVer + ' 업데이트';
+                badge.title = '새 버전(v' + remoteVer + ') 발견! 클릭하면 즉시 업데이트됩니다.';
+              }
+              const banner = document.getElementById('updateBanner');
+              const bannerTxt = document.getElementById('updateBannerText');
+              if (banner && bannerTxt) {
+                bannerTxt.textContent = '✨ 새 버전(v' + remoteVer + ')이 준비되었습니다!' + (info.notes ? (' — ' + info.notes) : '');
+                banner.classList.add('visible');
+              }
+              if (manual) {
+                if (confirm('새 버전(v' + remoteVer + ')이 있습니다.\n지금 바로 최신 버전으로 업데이트하시겠습니까?')) {
+                  await window.forceRefreshPortalApp(false);
+                }
+              }
+            } else if (manual) {
+              showToast('✅ 현재 최신 버전(v' + APP_VERSION + ')입니다. (드라이브 OTA 동기화 완료)');
+            }
+          } catch (err) {
+            if (manual) {
+              if (confirm('버전 확인에 실패했습니다. 캐시를 비우고 지금 바로 새로고침할까요?')) {
+                await window.forceRefreshPortalApp(false);
+              }
+            }
+          }
+        }
+
+        if (manual && btn) btn.disabled = false;
       };
 
       // 하이브리드 PC 앱(.exe) 13.1.Patch_AuDocPortal 자동 패치 체크
@@ -6052,36 +6269,16 @@
         return false;
       };
 
-      window.syncPcWindowTitle = async function () {
-        if (!isHybridPcApp()) return;
-        try {
-          if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_window_title === 'function') {
-            await window.pywebview.api.set_window_title('오독포탈 · AuDoc Portal (PC v' + APP_VERSION + ')');
-          }
-          if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_app_info === 'function') {
-            const appInfo = await window.pywebview.api.get_app_info();
-            const badge = document.getElementById('appVersionBadge');
-            if (badge && appInfo && appInfo.pcVersion && compareVersions(APP_VERSION, appInfo.pcVersion) > 0) {
-              badge.title = '웹 UI v' + APP_VERSION + ' / PC 실행기 v' + appInfo.pcVersion + ' (클릭 시 최신버전·PC 패치 확인)';
-            }
-          }
-        } catch (e) {}
-      };
-
       window.addEventListener('pywebviewready', function () {
         const badge = document.getElementById('appVersionBadge');
         if (badge) badge.textContent = 'PC v' + APP_VERSION;
-        window.syncPcWindowTitle();
         setTimeout(function () { window.checkPcExePatch(false); }, 1800);
       });
 
       // 앱 시작 직후 및 창 복귀 시 자동 최신버전 확인
       setTimeout(function () {
         window.checkForPortalUpdate(false);
-        if (isHybridPcApp()) {
-          window.syncPcWindowTitle();
-          window.checkPcExePatch(false);
-        }
+        if (isHybridPcApp()) window.checkPcExePatch(false);
       }, 1500);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) window.checkForPortalUpdate(false);

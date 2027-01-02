@@ -2,6 +2,77 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <script id="audocClientOtaBoot">
+    (function () {
+      var BUILTIN_VER = '6.8.0';
+      var OTA_CACHE = 'audoc-portal-ota-v1';
+      var OTA_DB = 'AudocPortalOTA';
+      var OTA_KEY = 'client_html';
+      var OTA_VER_KEY = 'audoc_client_ota_ver';
+      var OTA_CRASH_KEY = 'audoc_client_ota_boot_fails';
+
+      function cmpVer(a, b) {
+        var pa = String(a || '0').replace(/^v/i, '').split('.').map(Number);
+        var pb = String(b || '0').replace(/^v/i, '').split('.').map(Number);
+        var len = Math.max(pa.length, pb.length);
+        for (var i = 0; i < len; i++) {
+          var na = isNaN(pa[i]) ? 0 : pa[i];
+          var nb = isNaN(pb[i]) ? 0 : pb[i];
+          if (na > nb) return 1;
+          if (na < nb) return -1;
+        }
+        return 0;
+      }
+
+      function clearClientOta() {
+        try { localStorage.removeItem(OTA_VER_KEY); } catch (e) {}
+        try { sessionStorage.removeItem(OTA_CRASH_KEY); } catch (e) {}
+        try { if (window.caches) caches.open(OTA_CACHE).then(function (c) { c.delete('./client.html'); }); } catch (e) {}
+      }
+
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('no_ota') === '1') {
+          clearClientOta();
+          return;
+        }
+      } catch (e) {}
+
+      if (window.__AUDOC_CLIENT_OTA_BOOTED__) return;
+
+      try {
+        var savedVer = localStorage.getItem(OTA_VER_KEY) || '';
+        if (savedVer && cmpVer(savedVer, BUILTIN_VER) > 0 && window.indexedDB) {
+          var fails = parseInt(sessionStorage.getItem(OTA_CRASH_KEY) || '0', 10) || 0;
+          if (fails >= 2) { clearClientOta(); return; }
+          sessionStorage.setItem(OTA_CRASH_KEY, String(fails + 1));
+          setTimeout(function () { try { sessionStorage.removeItem(OTA_CRASH_KEY); } catch (e) {} }, 3500);
+          var req = indexedDB.open(OTA_DB, 1);
+          req.onupgradeneeded = function () {
+            var db = req.result;
+            if (!db.objectStoreNames.contains('packages')) db.createObjectStore('packages');
+          };
+          req.onsuccess = function () {
+            try {
+              var db = req.result;
+              if (!db.objectStoreNames.contains('packages')) return;
+              var tx = db.transaction('packages', 'readonly');
+              var getReq = tx.objectStore('packages').get(OTA_KEY);
+              getReq.onsuccess = function () {
+                var html = getReq.result;
+                if (typeof html === 'string' && html.length > 5000 && html.indexOf('</html>') !== -1) {
+                  window.__AUDOC_CLIENT_OTA_BOOTED__ = true;
+                  document.open();
+                  document.write(html);
+                  document.close();
+                }
+              };
+            } catch (e) {}
+          };
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <title>정보통신설비 점검 결과서 다운로드 센터</title>
@@ -750,6 +821,96 @@
         return;
       }
       loadPortal('');
+    })();
+  </script>
+
+  <script id="audocClientOtaUpdater">
+    (function () {
+      var CLIENT_APP_VERSION = '6.8.0';
+      var OTA_CACHE = 'audoc-portal-ota-v1';
+      var OTA_DB = 'AudocPortalOTA';
+      var OTA_VER_KEY = 'audoc_client_ota_ver';
+
+      function cmpVer(a, b) {
+        var pa = String(a || '0').replace(/^v/i, '').split('.').map(Number);
+        var pb = String(b || '0').replace(/^v/i, '').split('.').map(Number);
+        var len = Math.max(pa.length, pb.length);
+        for (var i = 0; i < len; i++) {
+          var na = isNaN(pa[i]) ? 0 : pa[i];
+          var nb = isNaN(pb[i]) ? 0 : pb[i];
+          if (na > nb) return 1;
+          if (na < nb) return -1;
+        }
+        return 0;
+      }
+
+      async function callClientOtaApi(action, payload) {
+        var body = Object.assign({ action: action }, payload || {});
+        var res = await fetch(GAS_EXEC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        });
+        var json = await res.json();
+        if (!json || !json.ok) throw new Error((json && json.error) || 'OTA 오류');
+        return json.data || json;
+      }
+
+      async function gunzipB64(b64) {
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(stream).text();
+      }
+
+      function saveClientIdb(html) {
+        return new Promise(function (resolve) {
+          if (!window.indexedDB) { resolve(false); return; }
+          try {
+            var req = indexedDB.open(OTA_DB, 1);
+            req.onupgradeneeded = function () {
+              var db = req.result;
+              if (!db.objectStoreNames.contains('packages')) db.createObjectStore('packages');
+            };
+            req.onsuccess = function () {
+              try {
+                var tx = req.result.transaction('packages', 'readwrite');
+                tx.objectStore('packages').put(html, 'client_html');
+                tx.oncomplete = function () { resolve(true); };
+                tx.onerror = function () { resolve(false); };
+              } catch (e) { resolve(false); }
+            };
+            req.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      }
+
+      setTimeout(async function () {
+        try {
+          var info = await callClientOtaApi('checkPortalOtaUpdate', { currentVersion: CLIENT_APP_VERSION });
+          var remoteVer = String((info && (info.clientVersion || info.version)) || '').trim();
+          if (!remoteVer || cmpVer(remoteVer, CLIENT_APP_VERSION) <= 0) return;
+          var pkg = await callClientOtaApi('getPortalOtaPackage', {
+            target: 'client',
+            version: remoteVer,
+            acceptGzip: typeof DecompressionStream !== 'undefined'
+          });
+          var htmlText = (pkg.encoding === 'gzip-base64' && pkg.htmlGzipBase64)
+            ? await gunzipB64(pkg.htmlGzipBase64)
+            : (pkg.html || '');
+          if (!htmlText || htmlText.length < 5000 || htmlText.indexOf('</html>') === -1) return;
+          if (window.caches) {
+            var cache = await caches.open(OTA_CACHE);
+            await cache.put('./client.html', new Response(htmlText, {
+              status: 200,
+              headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Audoc-Ota-Version': remoteVer }
+            }));
+          }
+          await saveClientIdb(htmlText);
+          try { localStorage.setItem(OTA_VER_KEY, remoteVer); } catch (e) {}
+        } catch (e) {}
+      }, 2500);
     })();
   </script>
 </body>

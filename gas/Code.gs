@@ -2,6 +2,8 @@
  * AuDoc 통합 공유폴더 포털 — Google Apps Script 백엔드 (Code.gs)
  *
  * v5.4: 계정 정지/차단(password.csv 14열) 즉시 차단 및 활성 세션 강제 종료 지원
+ * v6.7.4: 기존 v6.7.3(CI/CD 드라이브 자동업로드) 보존 + 캠프로 구버전(v2.7.0 등) 계정 전환 시 이전 폴더 ID 안전 폴백 및 초기 세션 metaUpdatedMs 기록
+ * v6.8.0: 오독포탈 웹·모바일·PC앱 구글 드라이브 OTA 자동 업데이트 API(checkPortalOtaUpdate, getPortalOtaPackage) 추가 (13.1.Patch_AuDocPortal 연동)
  */
 
 const CONFIG = {
@@ -158,6 +160,12 @@ function doPost(e) {
       case 'getCamproOtaPackage':
         result = getCamproOtaPackage(body.version, !!body.acceptGzip);
         break;
+      case 'checkPortalOtaUpdate':
+        result = checkPortalOtaUpdate(body.currentVersion, !!body.force);
+        break;
+      case 'getPortalOtaPackage':
+        result = getPortalOtaPackage(body.target, body.version, !!body.acceptGzip);
+        break;
       case 'listItemsForDownload':
         result = listItemsForDownload(body.sessionToken, body.items);
         break;
@@ -296,6 +304,10 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
   try {
     csvUpdatedMs = DriveApp.getFileById(CONFIG.PASSWORD_CSV_FILE_ID).getLastUpdated().getTime();
   } catch (e) {}
+  let metaUpdatedMs = 0;
+  try {
+    metaUpdatedMs = getAuthMetaUpdatedMs_();
+  } catch (e) {}
 
   const sessionToken = Utilities.getUuid();
   const sessionData = {
@@ -306,6 +318,7 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
     companyName: companyName,
     roots: roots,
     csvUpdatedMs: csvUpdatedMs,
+    metaUpdatedMs: metaUpdatedMs,
     userScope: userScope,
     fileFilter: userScope ? { allowedExts: userScope.allowedExts || [], nameKeywords: userScope.nameKeywords || [] } : null,
     authPolicyVersion: 'v6.7.0',
@@ -3216,7 +3229,13 @@ function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary)
     const parentMatch = qStr.match(/'([^']+)'\s+in\s+parents/i);
     if (parentMatch && parentMatch[1]) {
       targetParentId = parentMatch[1];
-      assertCamproItemAccess_(session, targetParentId, true, false);
+      try {
+        assertCamproItemAccess_(session, targetParentId, true, false);
+      } catch (permErr) {
+        // v6.7.4: 계정 전환 직후 구버전 앱이 이전 계정의 폴더 ID를 요청할 때 강제 로그아웃되지 않도록 본인 사진 루트로 안전 폴백
+        qStr = qStr.replace("'" + targetParentId + "' in parents", "'" + photoRoot.folderId + "' in parents");
+        targetParentId = photoRoot.folderId;
+      }
     } else if (/sharedWithMe\s*=\s*true/i.test(qStr)) {
       // 공유폴더 탭: 비공개 잠금 환경에서는 배정된 사진 루트 자체의 하위 폴더를 표시
       qStr = "'" + photoRoot.folderId + "' in parents and trashed = false";
@@ -3340,8 +3359,18 @@ function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary)
   if (itemMatch) {
     const rawId = decodeURIComponent(itemMatch[1]);
     const requireWrite = (upperMethod === 'PATCH' || upperMethod === 'DELETE');
-    const checked = assertCamproItemAccess_(session, rawId, null, requireWrite);
-    const targetId = checked.resolvedId;
+    let targetId = photoRoot.folderId;
+    if (upperMethod === 'GET' && !isBinary) {
+      try {
+        const checked = assertCamproItemAccess_(session, rawId, null, false);
+        targetId = checked.resolvedId;
+      } catch (permErr) {
+        targetId = photoRoot.folderId;
+      }
+    } else {
+      const checked = assertCamproItemAccess_(session, rawId, null, requireWrite);
+      targetId = checked.resolvedId;
+    }
 
     if (upperMethod === 'PATCH' && qObj.addParents) {
       const addList = String(qObj.addParents).split(',').map(function (p) {
@@ -3754,5 +3783,126 @@ function ciInitDriveUpload(deploySecret, target, fileName, mimeType) {
     folderId: folderId,
     fileName: safeName,
     mode: existingId ? 'update' : 'create',
+  };
+}
+
+
+/* ============================================================================
+ * 오독포탈 구글 드라이브 OTA 자동 업데이트 API (v6.8.0)
+ * - 13.1.Patch_AuDocPortal 폴더의 portal_ota_manifest.json, portal_app.html,
+ *   portal_client_app.html을 읽어 Gzip + SHA-256 무결성 검증 후 전송
+ * ============================================================================ */
+function checkPortalOtaUpdate(currentVersion, force) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'PORTAL_OTA_MANIFEST_V1';
+  if (!force) {
+    try {
+      const cached = cache.get(cacheKey);
+      if (cached) {
+        const obj = JSON.parse(cached);
+        if (obj && obj.ok) return obj;
+      }
+    } catch (e) {}
+  }
+
+  const folder = DriveApp.getFolderById(CONFIG.FOLDERS.PATCH_PORTAL);
+  const manifestFile = findLatestFileByNameInFolder_(folder, 'portal_ota_manifest.json');
+  if (!manifestFile) {
+    return {
+      ok: true,
+      available: false,
+      version: String(currentVersion || '0.0.0'),
+      message: '등록된 오독포탈 OTA 매니페스트가 없습니다.',
+    };
+  }
+
+  let manifest = {};
+  try {
+    manifest = JSON.parse(manifestFile.getBlob().getDataAsString('UTF-8') || '{}');
+  } catch (e) {
+    throw new Error('portal_ota_manifest.json 형식이 올바르지 않습니다.');
+  }
+
+  const remoteVer = String(manifest.version || '').replace(/^v/i, '').trim();
+  if (!remoteVer) {
+    throw new Error('portal_ota_manifest.json에 version 필드가 없습니다.');
+  }
+
+  const out = {
+    ok: true,
+    available: true,
+    source: 'gas-drive-ota',
+    version: remoteVer,
+    sha256: String(manifest.sha256 || '').trim().toLowerCase(),
+    appFileName: String(manifest.appFileName || 'portal_app.html').trim(),
+    clientVersion: String(manifest.clientVersion || remoteVer).replace(/^v/i, '').trim(),
+    clientSha256: String(manifest.clientSha256 || '').trim().toLowerCase(),
+    clientFileName: String(manifest.clientFileName || 'portal_client_app.html').trim(),
+    notes: String(manifest.notes || '').trim(),
+    releasedAt: String(manifest.releasedAt || manifestFile.getLastUpdated().toISOString().slice(0, 10)),
+  };
+
+  try { cache.put(cacheKey, JSON.stringify(out), 60); } catch (e) {}
+  return out;
+}
+
+function getPortalOtaPackage(target, requestedVersion, acceptGzip) {
+  const isClient = String(target || 'portal').trim().toLowerCase() === 'client';
+  const folder = DriveApp.getFolderById(CONFIG.FOLDERS.PATCH_PORTAL);
+  const manifestFile = findLatestFileByNameInFolder_(folder, 'portal_ota_manifest.json');
+  let manifest = {};
+  if (manifestFile) {
+    try { manifest = JSON.parse(manifestFile.getBlob().getDataAsString('UTF-8') || '{}'); } catch (e) {}
+  }
+
+  const fileName = isClient
+    ? String(manifest.clientFileName || 'portal_client_app.html').trim()
+    : String(manifest.appFileName || 'portal_app.html').trim();
+
+  const htmlFile = findLatestFileByNameInFolder_(folder, fileName);
+  if (!htmlFile) {
+    throw new Error('포탈 OTA 파일(' + fileName + ')을 13.1.Patch_AuDocPortal 폴더에서 찾을 수 없습니다.');
+  }
+
+  const htmlText = htmlFile.getBlob().getDataAsString('UTF-8');
+  const minBytes = isClient ? 5000 : 50000;
+  if (!htmlText || htmlText.length < minBytes || htmlText.indexOf('</html>') === -1) {
+    throw new Error('서버의 포탈 OTA 파일(' + fileName + ')이 손상되었거나 불완전합니다.');
+  }
+
+  const computedSha256 = sha256Hex_(htmlText);
+  const expectedSha256 = String(isClient ? (manifest.clientSha256 || '') : (manifest.sha256 || '')).trim().toLowerCase();
+  if (expectedSha256 && expectedSha256 !== computedSha256) {
+    throw new Error('포탈 OTA 파일(' + fileName + ')의 SHA-256 무결성 해시가 일치하지 않습니다.');
+  }
+
+  const verStr = String(
+    isClient ? (manifest.clientVersion || manifest.version || requestedVersion || '') : (manifest.version || requestedVersion || '')
+  ).replace(/^v/i, '').trim();
+
+  if (acceptGzip) {
+    try {
+      const gzBlob = Utilities.gzip(Utilities.newBlob(htmlText, 'text/html; charset=UTF-8', fileName));
+      const gzB64 = Utilities.base64Encode(gzBlob.getBytes());
+      return {
+        ok: true,
+        target: isClient ? 'client' : 'portal',
+        version: verStr,
+        sha256: computedSha256,
+        size: htmlText.length,
+        encoding: 'gzip-base64',
+        htmlGzipBase64: gzB64,
+      };
+    } catch (gzErr) {}
+  }
+
+  return {
+    ok: true,
+    target: isClient ? 'client' : 'portal',
+    version: verStr,
+    sha256: computedSha256,
+    size: htmlText.length,
+    encoding: 'plain',
+    html: htmlText,
   };
 }

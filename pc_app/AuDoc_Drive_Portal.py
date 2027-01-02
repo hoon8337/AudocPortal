@@ -1,5 +1,5 @@
 """
-오독포탈 (AuDoc Portal) v6.7.3 — 하이브리드 Windows PC 전용 앱
+오독포탈 (AuDoc Portal) v6.0 — 하이브리드 Windows PC 전용 앱
 - 웹 UI는 Netlify 정식 주소(https://hoon8337.github.io/AudocPortal/)를 실시간 로드
 - 13.1.Patch_AuDocPortal 구글 드라이브 폴더 연동 자동 버전 비교 및 원클릭 .exe 자가 패치
 - Windows 탐색기 폴더 네이티브 복사(CF_HDROP 클립보드 Ctrl+V) + 탐색기 폴더 직접 저장 + 탐색기 드래그 창 브리지
@@ -10,7 +10,6 @@ import ctypes
 from ctypes import wintypes
 import json
 import os
-import re
 import shutil
 import struct
 import subprocess
@@ -22,7 +21,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.7.3"
+PC_APP_VERSION = "6.8.0"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
@@ -391,56 +390,15 @@ def download_exe_from_patch_folder(patch_info: dict, progress_cb=None) -> str:
     return tmp_exe
 
 
-def resolve_patched_exe_path(current_exe: str, target_version: str = "", remote_filename: str = "") -> str:
-    """
-    기존 실행파일명에 옛 버전 정보(예: _v6.6.6, _6.6.6)가 포함되어 있으면
-    새 버전 번호로 실행파일명을 자동 갱신하고, 버전 없는 고정 파일명(AuDoc_Drive_Portal.exe 등)은 그대로 유지한다.
-    """
-    current_exe = os.path.abspath(current_exe)
-    parent_dir = os.path.dirname(current_exe)
-    base_name = os.path.basename(current_exe)
-
-    ver = str(target_version or "").strip().lstrip("vV")
-    if not ver and remote_filename:
-        m_rem = re.search(r"v?(\d+\.\d+(?:\.\d+)?)", str(remote_filename), flags=re.IGNORECASE)
-        if m_rem:
-            ver = m_rem.group(1)
-
-    if not ver:
-        return current_exe
-
-    # 1) v6.6.6 형태 치환 (대소문자 무관, 기존 접두사·한글명 유지)
-    if re.search(r"v\d+\.\d+(?:\.\d+)?", base_name, flags=re.IGNORECASE):
-        new_base = re.sub(r"v\d+\.\d+(?:\.\d+)?", f"v{ver}", base_name, count=1, flags=re.IGNORECASE)
-        return os.path.join(parent_dir, new_base)
-
-    # 2) 구분자 뒤 숫자 버전(_6.6.6.exe, -6.6.6.exe 등) 치환
-    if re.search(r"(?<=[_\-\s])\d+\.\d+(?:\.\d+)?(?=\.exe$|[_\-\s])", base_name, flags=re.IGNORECASE):
-        new_base = re.sub(
-            r"(?<=[_\-\s])\d+\.\d+(?:\.\d+)?(?=\.exe$|[_\-\s])",
-            ver,
-            base_name,
-            count=1,
-            flags=re.IGNORECASE,
-        )
-        return os.path.join(parent_dir, new_base)
-
-    # 3) 버전 표기가 없는 고정 파일명(예: AuDoc_Drive_Portal.exe)은 그대로 덮어쓰기 유지
-    return current_exe
-
-
-def apply_exe_self_patch(new_exe_path: str, target_version: str = "", remote_filename: str = "") -> None:
-    """현재 실행 중인 .exe를 새 .exe로 교체(옛 버전 파일명 자동 갱신 + 바로가기 동기화) 후 자동 재실행."""
+def apply_exe_self_patch(new_exe_path: str) -> None:
+    """현재 실행 중인 .exe를 새 .exe로 교체하고 자동 재실행하는 Windows 배치 실행."""
     if not getattr(sys, "frozen", False):
         # 개발(python .py 실행) 모드에서는 안내만 반환
         raise RuntimeError(f"개발 모드(.py)에서는 자동 교체를 건너뜁니다. 다운로드 위치: {new_exe_path}")
 
     current_exe = os.path.abspath(sys.executable)
-    target_exe = resolve_patched_exe_path(current_exe, target_version=target_version, remote_filename=remote_filename)
     bat_path = os.path.join(tempfile.gettempdir(), "audoc_portal_self_patch.bat")
     pid = os.getpid()
-
-    renamed = os.path.normcase(target_exe) != os.path.normcase(current_exe)
     bat_lines = [
         "@echo off",
         ":waitloop",
@@ -449,37 +407,10 @@ def apply_exe_self_patch(new_exe_path: str, target_version: str = "", remote_fil
         "  timeout /t 1 /nobreak >nul",
         "  goto waitloop",
         ")",
+        f'move /Y "{new_exe_path}" "{current_exe}" >nul',
+        f'start "" "{current_exe}"',
+        'del "%~f0"',
     ]
-    if renamed:
-        ps_old = current_exe.replace("'", "''")
-        ps_new = target_exe.replace("'", "''")
-        ps_update_lnk = (
-            "$ws = New-Object -ComObject WScript.Shell; "
-            "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')); "
-            "foreach ($d in $dirs) { if (Test-Path $d) { "
-            "Get-ChildItem -Path $d -Filter '*.lnk' -Recurse -ErrorAction SilentlyContinue | ForEach-Object { "
-            "try { $s = $ws.CreateShortcut($_.FullName); "
-            f"if ($s.TargetPath -ieq '{ps_old}') {{ $s.TargetPath = '{ps_new}'; $s.Save(); }} "
-            "} catch {} } } }"
-        )
-        bat_lines.extend([
-            f'move /Y "{new_exe_path}" "{target_exe}" >nul',
-            f'if exist "{target_exe}" (',
-            f'  del /F /Q "{current_exe}" >nul 2>&1',
-            f'  powershell -NoProfile -ExecutionPolicy Bypass -Command "{ps_update_lnk}" >nul 2>&1',
-            f'  start "" "{target_exe}"',
-            ") else (",
-            f'  move /Y "{new_exe_path}" "{current_exe}" >nul',
-            f'  start "" "{current_exe}"',
-            ")",
-        ])
-    else:
-        bat_lines.extend([
-            f'move /Y "{new_exe_path}" "{current_exe}" >nul',
-            f'start "" "{current_exe}"',
-        ])
-    bat_lines.append('del "%~f0"')
-
     with open(bat_path, "w", encoding="cp949", errors="replace", newline="\r\n") as fp:
         fp.write("\n".join(bat_lines) + "\n")
 
@@ -512,21 +443,8 @@ class PortalNativeApi:
             "isHybridPc": True,
             "pcVersion": PC_APP_VERSION,
             "isFrozenExe": bool(getattr(sys, "frozen", False)),
-            "exeName": os.path.basename(sys.executable) if getattr(sys, "frozen", False) else "",
             "platform": sys.platform,
         }
-
-    def set_window_title(self, title: str) -> dict:
-        """웹 UI 최신 버전과 Windows 상단 타이틀바 텍스트를 실시간 동기화."""
-        if not self._window:
-            return {"ok": False, "error": "앱 창이 준비되지 않았습니다."}
-        try:
-            clean = str(title or "").strip()
-            if clean:
-                self._window.set_title(clean)
-            return {"ok": True, "title": clean}
-        except Exception as err:
-            return {"ok": False, "error": str(err)}
 
     def check_pc_update(self) -> dict:
         try:
@@ -543,11 +461,7 @@ class PortalNativeApi:
                 progress_cb=lambda pct, msg: self._emit_progress(pct, msg, patch_info.get("fileName", "")),
             )
             self._emit_progress(100, "패치 적용 및 재실행 중...", "")
-            apply_exe_self_patch(
-                new_exe,
-                target_version=str(patch_info.get("latestVersion") or ""),
-                remote_filename=str(patch_info.get("fileName") or ""),
-            )
+            apply_exe_self_patch(new_exe)
             return {"ok": True}
         except Exception as err:
             return {"ok": False, "error": str(err)}

@@ -1,7 +1,7 @@
 {
-  "version": "6.7.3",
-  "exeFileName": "AuDoc_Drive_Portal_v6.7.3.exe",
+  "version": "6.8.0",
+  "exeFileName": "AuDoc_Drive_Portal_v6.8.0.exe",
   "updatedAt": "2027-01-02",
   "forceUpdate": false,
-  "notes": "v6.7.3: PC 앱 상단 창 타이틀바 실시간 버전 동기화 · 자가 패치 시 실행파일명 버전 자동 갱신 및 기존 옛버전 .exe 정리 · 바탕화면 바로가기 자동 갱신"
+  "notes": "v6.8.0: 구글 드라이브 OTA 자동 업데이트 로더 도입 (13.1.Patch_AuDocPortal에 portal_app.html·portal_client_app.html 업로드만으로 GitHub 업로드 없이 웹·모바일·PC앱 즉시 반영)"
 }
