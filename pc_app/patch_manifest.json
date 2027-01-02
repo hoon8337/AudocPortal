@@ -1,7 +1,7 @@
 {
-  "version": "6.7.2",
-  "exeFileName": "AuDoc_Drive_Portal_v6.7.2.exe",
+  "version": "6.7.3",
+  "exeFileName": "AuDoc_Drive_Portal_v6.7.3.exe",
   "updatedAt": "2027-01-02",
   "forceUpdate": false,
-  "notes": "v6.7.2: 캠프로 사진공유폴더 업로드 차단(L2 캐시 folderId 누락) 버그 완전 수정 · 배포폴더 다운로드전용 고정 · 주기업공유폴더/사진공유폴더 독립 권한·하위기업 격리·확장자 통제 적용 · 하위기업 미선택 시 신규 하위기업 포함 전체 자동 노출"
+  "notes": "v6.7.3: PC 앱 상단 창 타이틀바 실시간 버전 동기화 · 자가 패치 시 실행파일명 버전 자동 갱신 및 기존 옛버전 .exe 정리 · 바탕화면 바로가기 자동 갱신"
 }

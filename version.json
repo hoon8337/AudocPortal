@@ -1,6 +1,6 @@
 {
-  "version": "6.7.2",
+  "version": "6.7.3",
   "updatedAt": "2027-01-02",
-  "notes": "v6.7.2: 캠프로 OTA 매니페스트 60초 캐싱 및 Gzip 압축 전송(전송량 75% 절감) 추가 · 원샷 업로드(camproUploadSingle) 유지",
+  "notes": "v6.7.3: PC 앱 상단 창 타이틀바 실시간 버전 동기화(set_window_title) · 자가 패치 시 옛 버전 실행파일명 자동 갱신 및 바로가기 동기화 · 업데이트 확인 시 PC 실행기 패치 동시 점검",
   "releaseDate": "2027-01-02"
 }

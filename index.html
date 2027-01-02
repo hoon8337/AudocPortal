@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>오독포탈 · AuDoc Portal v6.7.2</title>
+  <title>오독포탈 · AuDoc Portal v6.7.3</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="오독포탈" />
   <meta property="og:description" content="배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 앱 설치 지원)" />
@@ -623,7 +623,7 @@
     }
     .review-info-box strong { color: #78350f; }
 
-    /* ================= WINDOWS EXPLORER ALT+P RIGHT PREVIEW PANE (v6.7.2) ================= */
+    /* ================= WINDOWS EXPLORER ALT+P RIGHT PREVIEW PANE (v6.7.3) ================= */
     .right-preview-pane {
       display: none;
       width: 470px;
@@ -1149,7 +1149,7 @@
       .brand-sub-en { display: none; }
     }
 
-    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.7.2) ================= */
+    /* ================= CHROME-STYLE TOP DOWNLOAD MANAGER (v6.7.3) ================= */
     .dl-mgr-wrap {
       position: relative;
       display: inline-flex;
@@ -1416,7 +1416,7 @@
         <img src="./logo-mark.png" alt="AuDoc 로고" />
       </div>
       <h1 class="login-title">오독포탈</h1>
-      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.7.2</span></div>
+      <div class="login-brand-en">AuDoc Portal <span class="login-ver-pill">v6.7.3</span></div>
       <p class="login-sub">등록된 Google 이메일을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1458,7 +1458,7 @@
         <div class="brand-icon"><img src="./logo-mark.png" alt="AuDoc" /></div>
         <span class="brand-name">오독포탈</span>
         <span class="brand-sub-en">AuDoc Portal</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.7.2 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.7.2</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.7.3 (클릭 시 최신버전 확인 및 업데이트)" onclick="checkForPortalUpdate(true)">v6.7.3</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="서버의 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -3009,7 +3009,7 @@
       }
     }
 
-    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.7.2) ================= */
+    /* ================= CHROME-STYLE DOWNLOAD MANAGER (v6.7.3) ================= */
     const DOWNLOAD_HISTORY = [];
     let DL_SEQ = 1;
 
@@ -3170,7 +3170,7 @@
         showToast('⏳ 아직 다운로드가 진행 중입니다 (' + (rec.pct || 0) + '%)');
         return;
       }
-      // 1) 신버전 PC 앱(v6.7.2+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
+      // 1) 신버전 PC 앱(v6.7.3+): 저장된 실제 경로를 Windows 탐색기(/select)로 즉시 열기
       if (isHybridPcApp() && typeof window.pywebview.api.reveal_in_explorer === 'function') {
         try {
           const target = rec.savedPath || rec.folderPath || '';
@@ -3202,7 +3202,7 @@
         item: item
       });
 
-      // 1순위: PC 앱(v6.7.2+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
+      // 1순위: PC 앱(v6.7.3+) 네이티브 다운로드 → Windows 기본 다운로드 폴더 직접 저장 + 탐색기 즉시 이동 지원
       if (isHybridPcApp() && typeof window.pywebview.api.download_file_to_downloads === 'function') {
         try {
           const res = await window.pywebview.api.download_file_to_downloads(
@@ -3411,7 +3411,7 @@
         return;
       }
 
-      // 1순위: PC 앱(v6.7.2+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
+      // 1순위: PC 앱(v6.7.3+) 일괄 병렬 다운로드 → Windows 기본 다운로드 폴더에 한 번에 저장
       if (isHybridPcApp() && typeof window.pywebview.api.download_files_to_downloads === 'function') {
         const totalBytes = files.reduce(function (acc, f) { return acc + Number(f.size || 0); }, 0);
         const label = files[0].name + ' 외 ' + (files.length - 1) + '건';
@@ -5327,7 +5327,7 @@
       }
     });
 
-    /* ================= WINDOWS EXPLORER ALT+P RIGHT FAST PREVIEW PANE (v6.7.2) ================= */
+    /* ================= WINDOWS EXPLORER ALT+P RIGHT FAST PREVIEW PANE (v6.7.3) ================= */
     let RIGHT_PREVIEW_OPEN = false;
     let RIGHT_PREVIEW_ITEM = null;
     let RIGHT_PREVIEW_REQ_SEQ = 0;
@@ -5903,7 +5903,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.7.2';
+      const APP_VERSION = '6.7.3';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
@@ -5979,7 +5979,22 @@
             }
           } else {
             if (manual) {
-              showToast('✅ 현재 최신 버전(v' + APP_VERSION + ')입니다. (강제 새로고침하려면 다시 누르세요)');
+              let pcPatchStarted = false;
+              if (isHybridPcApp()) {
+                pcPatchStarted = await window.checkPcExePatch(true);
+              }
+              if (!pcPatchStarted) {
+                let pcVerMsg = '';
+                if (isHybridPcApp() && window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_app_info === 'function') {
+                  try {
+                    const appInfo = await window.pywebview.api.get_app_info();
+                    if (appInfo && appInfo.pcVersion && compareVersions(APP_VERSION, appInfo.pcVersion) > 0) {
+                      pcVerMsg = ' (PC 실행기 v' + appInfo.pcVersion + ' — 최신 .exe 교체 시 상단 창 제목·파일명도 동기화됩니다)';
+                    }
+                  } catch (e) {}
+                }
+                showToast('✅ 현재 최신 버전(v' + APP_VERSION + ')입니다.' + pcVerMsg);
+              }
               // 이미 최신이라도 캐시 동기화가 필요할 수 있으므로 SW 업데이트 트리거
               if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistration().then(function (reg) {
@@ -6037,16 +6052,36 @@
         return false;
       };
 
+      window.syncPcWindowTitle = async function () {
+        if (!isHybridPcApp()) return;
+        try {
+          if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_window_title === 'function') {
+            await window.pywebview.api.set_window_title('오독포탈 · AuDoc Portal (PC v' + APP_VERSION + ')');
+          }
+          if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.get_app_info === 'function') {
+            const appInfo = await window.pywebview.api.get_app_info();
+            const badge = document.getElementById('appVersionBadge');
+            if (badge && appInfo && appInfo.pcVersion && compareVersions(APP_VERSION, appInfo.pcVersion) > 0) {
+              badge.title = '웹 UI v' + APP_VERSION + ' / PC 실행기 v' + appInfo.pcVersion + ' (클릭 시 최신버전·PC 패치 확인)';
+            }
+          }
+        } catch (e) {}
+      };
+
       window.addEventListener('pywebviewready', function () {
         const badge = document.getElementById('appVersionBadge');
         if (badge) badge.textContent = 'PC v' + APP_VERSION;
+        window.syncPcWindowTitle();
         setTimeout(function () { window.checkPcExePatch(false); }, 1800);
       });
 
       // 앱 시작 직후 및 창 복귀 시 자동 최신버전 확인
       setTimeout(function () {
         window.checkForPortalUpdate(false);
-        if (isHybridPcApp()) window.checkPcExePatch(false);
+        if (isHybridPcApp()) {
+          window.syncPcWindowTitle();
+          window.checkPcExePatch(false);
+        }
       }, 1500);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) window.checkForPortalUpdate(false);
