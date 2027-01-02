@@ -142,6 +142,9 @@ function doPost(e) {
       case 'camproDriveProxy':
         result = camproDriveProxy(body.sessionToken, body.method, body.path, body.query, body.bodyJson, !!body.isBinary);
         break;
+      case 'camproUploadSingle':
+        result = camproUploadSingle(body.sessionToken, body.folderId, body.fileName, body.mimeType, body.base64Data);
+        break;
       case 'camproUploadInit':
         result = camproUploadInit(body.sessionToken, body.folderId, body.fileName, body.mimeType, body.totalSize);
         break;
@@ -3391,6 +3394,59 @@ function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary)
   throw new Error('허용되지 않은 Drive API 요청입니다: ' + upperMethod + ' /' + cleanPath);
 }
 
+function camproUploadSingle(sessionToken, folderId, fileName, mimeType, base64Data) {
+  const session = requireSession_(sessionToken);
+  const checked = assertCamproItemAccess_(session, folderId || 'root', true, true);
+  const targetFolderId = checked.resolvedId;
+  const cleanName = String(fileName || ('IMG_' + Date.now() + '.jpg')).trim();
+  const cleanMime = String(mimeType || 'image/jpeg').trim();
+  const photoUpFilter = getFolderFileFilter_(session, 'photo');
+  if (photoUpFilter && photoUpFilter.allowedExts && photoUpFilter.allowedExts.length > 0 && !matchesAllowedExtsOnly_(cleanName, photoUpFilter.allowedExts)) {
+    throw new Error('사진공유폴더에서 허용되지 않은 파일 확장자입니다. (허용: ' + photoUpFilter.allowedExts.join(', ') + ')');
+  }
+
+  const bytes = Utilities.base64Decode(String(base64Data || ''));
+  if (!bytes || bytes.length <= 0) {
+    throw new Error('업로드할 파일 데이터가 비어 있습니다.');
+  }
+
+  const boundary = 'campro_mp_' + Utilities.getUuid().replace(/-/g, '').slice(0, 16);
+  const meta = {
+    name: cleanName,
+    mimeType: cleanMime,
+    parents: [targetFolderId],
+  };
+  const headStr =
+    '--' + boundary + '\r\n' +
+    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+    JSON.stringify(meta) + '\r\n' +
+    '--' + boundary + '\r\n' +
+    'Content-Type: ' + cleanMime + '\r\n\r\n';
+  const tailStr = '\r\n--' + boundary + '--';
+
+  const headBytes = Utilities.newBlob(headStr, 'text/plain').getBytes();
+  const tailBytes = Utilities.newBlob(tailStr, 'text/plain').getBytes();
+  const payloadBytes = headBytes.concat(bytes, tailBytes);
+
+  const res = UrlFetchApp.fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,mimeType,size,modifiedTime,thumbnailLink,parents',
+    {
+      method: 'post',
+      contentType: 'multipart/related; boundary=' + boundary,
+      headers: driveApiHeaders_(),
+      payload: payloadBytes,
+      muteHttpExceptions: true,
+    }
+  );
+  const code = res.getResponseCode();
+  if (code === 200 || code === 201) {
+    let fileObj = {};
+    try { fileObj = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
+    return { ok: true, done: true, file: fileObj };
+  }
+  throw new Error('원샷 업로드 실패 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
+}
+
 function camproUploadInit(sessionToken, folderId, fileName, mimeType, totalSize) {
   const session = requireSession_(sessionToken);
   const checked = assertCamproItemAccess_(session, folderId || 'root', true, true);
@@ -3474,9 +3530,7 @@ function camproUploadChunk(sessionToken, uploadId, offset, totalSize, base64Chun
     CacheService.getScriptCache().remove(String(uploadId));
     let fileObj = {};
     try { fileObj = JSON.parse(res.getContentText() || '{}'); } catch (e) {}
-    try {
-      reportPortalActivity_(session, 'campro_upload', meta.fileName, 1, '캠프로 보안 업로드 (' + Math.round(total / 1024) + 'KB)');
-    } catch (eLog) {}
+    // v6.7.1: 업로드 응답 지연(+1~1.5초) 제거를 위해 건별 동기 활동로그 호출 제거 (클라이언트 비동기 배치 보고 사용)
     return { ok: true, done: true, file: fileObj };
   }
   throw new Error('청크 업로드 실패 (HTTP ' + code + '): ' + res.getContentText().slice(0, 200));
