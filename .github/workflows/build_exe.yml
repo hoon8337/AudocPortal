@@ -30,19 +30,22 @@ jobs:
 
       - name: Read PC_APP_VERSION from AuDoc_Drive_Portal.py
         id: ver
-        shell: pwsh
+        shell: python
         run: |
-          $content = Get-Content -Path "pc_app/AuDoc_Drive_Portal.py" -Raw -Encoding UTF8
-          if ($content -match 'PC_APP_VERSION\s*=\s*["'']([^"'']+)["'']') {
-            $v = $Matches[1].Trim()
-          } else {
-            throw "PC_APP_VERSION not found in pc_app/AuDoc_Drive_Portal.py"
-          }
-          $exeName = "AuDoc_Drive_Portal_v$v.exe"
-          Write-Output "version=$v" >> $env:GITHUB_OUTPUT
-          Write-Output "exe_stem=AuDoc_Drive_Portal_v$v" >> $env:GITHUB_OUTPUT
-          Write-Output "exe_name=$exeName" >> $env:GITHUB_OUTPUT
-          Write-Host "Detected Version: $v ($exeName)"
+          import os, re
+          with open("pc_app/AuDoc_Drive_Portal.py", "r", encoding="utf-8") as f:
+              content = f.read()
+          m = re.search(r'^PC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', content, re.MULTILINE)
+          if not m:
+              raise RuntimeError("PC_APP_VERSION not found in pc_app/AuDoc_Drive_Portal.py")
+          v = m.group(1).strip()
+          exe_stem = f"AuDoc_Drive_Portal_v{v}"
+          exe_name = f"{exe_stem}.exe"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={v}\n")
+              out.write(f"exe_stem={exe_stem}\n")
+              out.write(f"exe_name={exe_name}\n")
+          print(f"Detected Version: {v} ({exe_name})")
 
       - name: Install Python dependencies
         shell: pwsh
@@ -68,29 +71,26 @@ jobs:
           python @argsList
 
       - name: Sync patch_manifest.json with built EXE
-        shell: pwsh
-        run: |
-          $pyCode = @'
-          import datetime, json, os
-          p = 'pc_app/patch_manifest.json'
-          data = {}
-          if os.path.exists(p):
-              with open(p, 'r', encoding='utf-8') as f:
-                  data = json.load(f)
-          ver = os.environ['BUILD_VER']
-          exe = os.environ['BUILD_EXE']
-          data['version'] = ver
-          data['exeFileName'] = exe
-          data['updatedAt'] = datetime.date.today().isoformat()
-          data.setdefault('forceUpdate', False)
-          with open('pc_app/dist/patch_manifest.json', 'w', encoding='utf-8') as f:
-              json.dump(data, f, ensure_ascii=False, indent=2)
-          print('Synced patch_manifest.json:', ver, exe)
-          '@
-          python -c $pyCode
+        shell: python
         env:
           BUILD_VER: ${{ steps.ver.outputs.version }}
           BUILD_EXE: ${{ steps.ver.outputs.exe_name }}
+        run: |
+          import datetime, json, os
+          p = "pc_app/patch_manifest.json"
+          data = {}
+          if os.path.exists(p):
+              with open(p, "r", encoding="utf-8") as f:
+                  data = json.load(f)
+          ver = os.environ["BUILD_VER"]
+          exe = os.environ["BUILD_EXE"]
+          data["version"] = ver
+          data["exeFileName"] = exe
+          data["updatedAt"] = datetime.date.today().isoformat()
+          data.setdefault("forceUpdate", False)
+          with open("pc_app/dist/patch_manifest.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          print("Synced patch_manifest.json:", ver, exe)
 
       - name: Upload Build Artifact (GitHub Actions)
         uses: actions/upload-artifact@v4
@@ -102,17 +102,19 @@ jobs:
           retention-days: 30
 
       - name: Upload EXE & Manifest to Google Drive via AuDoc GAS
-        if: ${{ secrets.CI_DEPLOY_SECRET != '' }}
-        shell: pwsh
+        shell: python
         env:
           CI_DEPLOY_SECRET: ${{ secrets.CI_DEPLOY_SECRET }}
           BUILD_EXE: ${{ steps.ver.outputs.exe_name }}
         run: |
-          $pyUpload = @'
-          import json, os, urllib.request
+          import json, os, sys, urllib.request
+
+          secret = os.environ.get("CI_DEPLOY_SECRET", "").strip()
+          if not secret:
+              print("::warning::CI_DEPLOY_SECRET GitHub Secret이 설정되지 않아 구글 드라이브 자동 업로드를 건너뛰었습니다.")
+              sys.exit(0)
 
           gas_url = os.environ["AUDOC_GAS_API_URL"]
-          secret = os.environ["CI_DEPLOY_SECRET"]
           exe_name = os.environ["BUILD_EXE"]
           exe_path = os.path.join("pc_app", "dist", exe_name)
           manifest_path = os.path.join("pc_app", "dist", "patch_manifest.json")
@@ -159,11 +161,3 @@ jobs:
           # 2) 13.1.Patch_AuDocPortal
           upload_via_gas("patch", exe_path, exe_name, "application/octet-stream")
           upload_via_gas("patch", manifest_path, "patch_manifest.json", "application/json")
-          '@
-          python -c $pyUpload
-
-      - name: Notice when CI_DEPLOY_SECRET is not configured
-        if: ${{ secrets.CI_DEPLOY_SECRET == '' }}
-        shell: pwsh
-        run: |
-          Write-Host "::warning::CI_DEPLOY_SECRET GitHub Secret이 설정되지 않아 구글 드라이브 자동 업로드를 건너뛰었습니다. GitHub Secret(CI_DEPLOY_SECRET)과 GAS 스크립트 속성(CI_DEPLOY_SECRET)을 동일하게 설정해 주세요."
