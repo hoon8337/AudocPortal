@@ -21,13 +21,13 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-PC_APP_VERSION = "6.8.0"
+PC_APP_VERSION = "6.8.1"
 PORTAL_URL = os.environ.get("AUDOC_PORTAL_URL", "https://hoon8337.github.io/AudocPortal/")
 GAS_API_URL = os.environ.get(
     "AUDOC_GAS_API_URL",
     "https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec",
 )
-WINDOW_TITLE = f"오독포탈 · AuDoc Portal (PC v{PC_APP_VERSION})"
+WINDOW_TITLE = f"CloudServer (PC v{PC_APP_VERSION})"
 
 STAGING_ROOT = os.path.join(tempfile.gettempdir(), "AuDoc_Portal_DragCache")
 

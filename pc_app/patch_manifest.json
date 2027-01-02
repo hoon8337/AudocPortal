@@ -1,7 +1,7 @@
 {
-  "version": "6.8.0",
-  "exeFileName": "AuDoc_Drive_Portal_v6.8.0.exe",
+  "version": "6.8.1",
+  "exeFileName": "AuDoc_Drive_Portal_v6.8.1.exe",
   "updatedAt": "2027-01-02",
   "forceUpdate": false,
-  "notes": "v6.8.0: 구글 드라이브 OTA 자동 업데이트 로더 도입 (13.1.Patch_AuDocPortal에 portal_app.html·portal_client_app.html 업로드만으로 GitHub 업로드 없이 웹·모바일·PC앱 즉시 반영)"
+  "notes": "v6.8.1: 주기업 맞춤 화이트라벨 브랜딩(단일 주기업 로고·명판 자동 표시 / 관리자·복수 주기업 A로고 전용) 및 전체 CloudServer 용어 통일"
 }

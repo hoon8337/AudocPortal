@@ -4,6 +4,7 @@
  * v5.4: 계정 정지/차단(password.csv 14열) 즉시 차단 및 활성 세션 강제 종료 지원
  * v6.7.4: 기존 v6.7.3(CI/CD 드라이브 자동업로드) 보존 + 캠프로 구버전(v2.7.0 등) 계정 전환 시 이전 폴더 ID 안전 폴백 및 초기 세션 metaUpdatedMs 기록
  * v6.8.0: 오독포탈 웹·모바일·PC앱 구글 드라이브 OTA 자동 업데이트 API(checkPortalOtaUpdate, getPortalOtaPackage) 추가 (13.1.Patch_AuDocPortal 연동)
+ * v6.8.1: 주기업 로고 동적 탐색 API(getCompanyLogo — 12.3. 로고 / 1.기업별로고 / 업체폴더 연동) 및 CloudServer 용어 보안 마스킹
  */
 
 const CONFIG = {
@@ -16,6 +17,8 @@ const CONFIG = {
     PHOTO_SHARE: '1p2isDohLhGPl5HXnaHhqMiGY6TPtIwwq',   // 5.1.PHOTO(기업체)
     PATCH_PORTAL: '1_-yE5fd653lt36zk1SG7b1GZi3mYG4A4',  // 13.1.Patch_AuDocPortal
     PROGRAM_PORTAL: '1JxvrsuUz8Kha8Y_qX512fdyBrezKqL1m', // 10.Program > 12,AuDocPortal
+    LOGO_ROOT: '1aJs8Uiwit85do1uvL6imksKXLlYXwNt3',      // 12.3. 로고
+    LOGO_BY_COMPANY: '15g966Uxil2sJuFbLCwHngoTzVu4NhMaj', // 12.3. 로고 > 1.기업별로고
   },
 
   ADMIN_EMAILS: [
@@ -166,6 +169,9 @@ function doPost(e) {
       case 'getPortalOtaPackage':
         result = getPortalOtaPackage(body.target, body.version, !!body.acceptGzip);
         break;
+      case 'getCompanyLogo':
+        result = getCompanyLogo(body.sessionToken, body.companyName);
+        break;
       case 'listItemsForDownload':
         result = listItemsForDownload(body.sessionToken, body.items);
         break;
@@ -225,13 +231,13 @@ function normalizeInputEmail_(rawEmail) {
 function requestEmailOtp(rawEmail) {
   const email = normalizeInputEmail_(rawEmail);
   if (!email || email.indexOf('@') === -1) {
-    throw new Error('올바른 구글 이메일 주소 또는 아이디를 입력해 주세요.');
+    throw new Error('올바른 CloudServer 이메일 주소 또는 아이디를 입력해 주세요.');
   }
 
   const isAdmin = CONFIG.ADMIN_EMAILS.indexOf(email) !== -1;
   const accountsMap = loadAllowedAccountsFromCsv_();
   if (!isAdmin && !accountsMap[email]) {
-    throw new Error('등록되지 않은 구글 계정입니다 (' + email + '). 관리자에게 등록을 요청하세요.');
+    throw new Error('등록되지 않은 CloudServer 계정입니다 (' + email + '). 관리자에게 등록을 요청하세요.');
   }
   if (!isAdmin && accountsMap[email] && accountsMap[email].suspended) {
     throw new Error('정지된 계정입니다 (' + email + '). 관리자에게 문의하세요.');
@@ -266,17 +272,17 @@ function verifyEmailOtp(rawEmail, rawCode, keepLoggedIn) {
 }
 
 function loginWithIdToken(idToken, keepLoggedIn) {
-  if (!idToken) throw new Error('구글 로그인 토큰이 없습니다.');
+  if (!idToken) throw new Error('CloudServer 인증 토큰이 없습니다.');
   const tokenInfoUrl = 'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken);
   const res = UrlFetchApp.fetch(tokenInfoUrl, { muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) throw new Error('구글 계정 인증에 실패했습니다.');
+  if (res.getResponseCode() !== 200) throw new Error('CloudServer 계정 인증에 실패했습니다.');
 
   const payload = JSON.parse(res.getContentText());
   if (CONFIG.GOOGLE_CLIENT_ID && payload.aud !== CONFIG.GOOGLE_CLIENT_ID) {
     throw new Error('클라이언트 ID가 일치하지 않습니다.');
   }
   if (payload.email_verified !== 'true' && payload.email_verified !== true) {
-    throw new Error('이메일 인증이 완료되지 않은 구글 계정입니다.');
+    throw new Error('이메일 인증이 완료되지 않은 CloudServer 계정입니다.');
   }
 
   const email = String(payload.email || '').trim().toLowerCase();
@@ -289,7 +295,7 @@ function createSessionForEmail_(email, displayName, picture, keepLoggedIn) {
   const accountRecord = accountsMap[email];
 
   if (!isAdmin && !accountRecord) {
-    throw new Error('등록되지 않은 구글 계정입니다 (' + email + '). 관리자에게 계정 등록을 요청하세요.');
+    throw new Error('등록되지 않은 CloudServer 계정입니다 (' + email + '). 관리자에게 계정 등록을 요청하세요.');
   }
   if (!isAdmin && accountRecord && accountRecord.suspended) {
     throw new Error('정지된 계정입니다 (' + email + '). 관리자에게 문의하세요.');
@@ -925,7 +931,7 @@ function driveApiListChildrenFast_(folderId, onlyFolders) {
       muteHttpExceptions: true,
     });
     if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
-      throw new Error('Drive REST list failed: ' + resp.getResponseCode());
+      throw new Error('CloudServer 목록 조회 실패: ' + resp.getResponseCode());
     }
     const json = JSON.parse(resp.getContentText() || '{}');
     const items = json.files || [];
@@ -1279,7 +1285,7 @@ function listFolder(sessionToken, rootKey, folderId) {
   const rootInfo = session.roots[rootKey];
   if (!rootInfo) throw new Error('유효하지 않은 폴더 탭입니다.');
   if (!rootInfo.folderId) {
-    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 password.csv 2열(주기업명) 등록 및 업체 폴더 확인을 요청하세요.');
+    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 소속 기업 및 저장소 권한 확인을 요청하세요.');
   }
 
   const targetId = folderId || rootInfo.folderId;
@@ -1429,7 +1435,7 @@ function searchInRoot(sessionToken, rootKey, keyword) {
   const rootInfo = session.roots[rootKey];
   if (!rootInfo) throw new Error('유효하지 않은 폴더 탭입니다.');
   if (!rootInfo.folderId) {
-    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 password.csv 2열(주기업명) 등록을 요청하세요.');
+    throw new Error('배정된 ' + rootInfo.label + '가 없습니다. 관리자에게 소속 기업 등록을 요청하세요.');
   }
 
   const q = String(keyword || '').trim().toLowerCase();
@@ -1593,7 +1599,7 @@ function getDownloadData(sessionToken, fileId) {
     if (session.isAdmin) {
       return { mode: 'url', fileName: file.getName(), downloadUrl: getDirectDownloadUrl_(fileId, mime) };
     }
-    throw new Error('Google 문서 변환 다운로드에 실패했습니다.');
+    throw new Error('CloudServer 문서 변환 다운로드에 실패했습니다.');
   }
   if (size > 15 * 1024 * 1024) {
     return {
@@ -2717,7 +2723,7 @@ function extractVersionFromName_(name) {
 function checkPcAppUpdate(currentVersion) {
   const patchFolderId = CONFIG.FOLDERS.PATCH_PORTAL;
   if (!patchFolderId) {
-    throw new Error('패치 폴더(13.1.Patch_AuDocPortal) ID가 설정되지 않았습니다.');
+    throw new Error('CloudServer 업데이트 저장소가 설정되지 않았습니다.');
   }
 
   const children = driveApiListChildrenFast_(patchFolderId, false);
@@ -3424,7 +3430,7 @@ function camproDriveProxy(sessionToken, method, path, query, bodyJson, isBinary)
     return { ok: code >= 200 && code < 300, status: code, data: parsed };
   }
 
-  throw new Error('허용되지 않은 Drive API 요청입니다: ' + upperMethod + ' /' + cleanPath);
+  throw new Error('허용되지 않은 CloudServer API 요청입니다: ' + upperMethod + ' /' + cleanPath);
 }
 
 function camproUploadSingle(sessionToken, folderId, fileName, mimeType, base64Data) {
@@ -3519,7 +3525,7 @@ function camproUploadInit(sessionToken, folderId, fileName, mimeType, totalSize)
   }
   const respHeaders = res.getAllHeaders ? res.getAllHeaders() : res.getHeaders();
   const uploadUrl = respHeaders['Location'] || respHeaders['location'] || '';
-  if (!uploadUrl) throw new Error('Google Drive 업로드 세션 URL을 받지 못했습니다.');
+  if (!uploadUrl) throw new Error('CloudServer 업로드 세션을 초기화하지 못했습니다.');
 
   const uploadId = 'cu_' + Utilities.getUuid().replace(/-/g, '');
   const cacheVal = JSON.stringify({
@@ -3812,7 +3818,7 @@ function checkPortalOtaUpdate(currentVersion, force) {
       ok: true,
       available: false,
       version: String(currentVersion || '0.0.0'),
-      message: '등록된 오독포탈 OTA 매니페스트가 없습니다.',
+      message: '등록된 CloudServer 업데이트 정보가 없습니다.',
     };
   }
 
@@ -3831,7 +3837,7 @@ function checkPortalOtaUpdate(currentVersion, force) {
   const out = {
     ok: true,
     available: true,
-    source: 'gas-drive-ota',
+    source: 'cloudserver',
     version: remoteVer,
     sha256: String(manifest.sha256 || '').trim().toLowerCase(),
     appFileName: String(manifest.appFileName || 'portal_app.html').trim(),
@@ -3861,19 +3867,19 @@ function getPortalOtaPackage(target, requestedVersion, acceptGzip) {
 
   const htmlFile = findLatestFileByNameInFolder_(folder, fileName);
   if (!htmlFile) {
-    throw new Error('포탈 OTA 파일(' + fileName + ')을 13.1.Patch_AuDocPortal 폴더에서 찾을 수 없습니다.');
+    throw new Error('CloudServer 업데이트 패키지를 찾을 수 없습니다.');
   }
 
   const htmlText = htmlFile.getBlob().getDataAsString('UTF-8');
   const minBytes = isClient ? 5000 : 50000;
   if (!htmlText || htmlText.length < minBytes || htmlText.indexOf('</html>') === -1) {
-    throw new Error('서버의 포탈 OTA 파일(' + fileName + ')이 손상되었거나 불완전합니다.');
+    throw new Error('CloudServer 업데이트 패키지가 손상되었거나 불완전합니다.');
   }
 
   const computedSha256 = sha256Hex_(htmlText);
   const expectedSha256 = String(isClient ? (manifest.clientSha256 || '') : (manifest.sha256 || '')).trim().toLowerCase();
   if (expectedSha256 && expectedSha256 !== computedSha256) {
-    throw new Error('포탈 OTA 파일(' + fileName + ')의 SHA-256 무결성 해시가 일치하지 않습니다.');
+    throw new Error('CloudServer 업데이트 패키지 무결성 검증에 실패했습니다.');
   }
 
   const verStr = String(
@@ -3905,4 +3911,146 @@ function getPortalOtaPackage(target, requestedVersion, acceptGzip) {
     encoding: 'plain',
     html: htmlText,
   };
+}
+
+
+/* ============================================================================
+ * 주기업 로고 동적 탐색 API (v6.8.1 — CamPro 12.3. 로고 / 1.기업별로고 연동)
+ * ============================================================================ */
+function cleanCompanyNameForLogo_(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/^\d+\s*[.\-_)\s]+/, '');
+  s = s.replace(/\((?:사진|구|주|주식회사|정보통신|공유|폴더)\)/gi, '');
+  s = s.replace(/주식회사|㈜/g, '');
+  return s.replace(/^\s+|\s+$/g, '');
+}
+
+function scoreLogoFileName_(name) {
+  const nm = String(name || '').toLowerCase();
+  if (!/\.(png|jpe?g|webp|svg)$/i.test(nm)) return -1;
+  if (/도장|서명|명함|stamp|sign/i.test(nm)) return -1;
+  let sc = 10;
+  if (nm.indexOf('투명') !== -1) sc += 40;
+  if (nm.indexOf('로고') !== -1 || nm.indexOf('logo') !== -1) sc += 30;
+  if (nm.endsWith('.png') || nm.endsWith('.webp')) sc += 15;
+  return sc;
+}
+
+function pickBestLogoInFolder_(folder, matchToken) {
+  if (!folder) return null;
+  let best = null;
+  let bestScore = -1;
+  const tok = String(matchToken || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+  try {
+    const it = folder.getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      const nm = f.getName();
+      let sc = scoreLogoFileName_(nm);
+      if (sc < 0) continue;
+      if (tok) {
+        const normNm = nm.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+        if (normNm.indexOf(tok) === -1) continue;
+        sc += 25;
+      }
+      if (f.getSize() > 1500 * 1024) continue;
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = f;
+      }
+    }
+  } catch (e) {}
+  return best;
+}
+
+function getCompanyLogo(sessionToken, requestedCompany) {
+  const session = requireSession_(sessionToken);
+  if (session.isAdmin) {
+    return { ok: true, found: false, reason: 'admin' };
+  }
+  const cleanName = cleanCompanyNameForLogo_(requestedCompany || session.companyName);
+  const normKey = cleanName.toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+  if (!cleanName || !normKey) {
+    return { ok: true, found: false };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'PORTAL_COMP_LOGO_V1_' + normKey.slice(0, 60);
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {}
+
+  let foundFile = null;
+  const logoParents = [CONFIG.FOLDERS.LOGO_BY_COMPANY, CONFIG.FOLDERS.LOGO_ROOT];
+
+  // 1) 12.3. 로고 / 1.기업별로고 하위 기업 폴더 탐색
+  for (let p = 0; p < logoParents.length && !foundFile; p++) {
+    try {
+      const parent = DriveApp.getFolderById(logoParents[p]);
+      const subs = parent.getFolders();
+      while (subs.hasNext() && !foundFile) {
+        const sf = subs.next();
+        const sNorm = cleanCompanyNameForLogo_(sf.getName()).toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+        if (sNorm && (sNorm.indexOf(normKey) !== -1 || normKey.indexOf(sNorm) !== -1)) {
+          foundFile = pickBestLogoInFolder_(sf, '');
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 2) 12.3. 로고 / 1.기업별로고 직속 파일 중 기업명 포함 로고 탐색
+  for (let p = 0; p < logoParents.length && !foundFile; p++) {
+    try {
+      const parent = DriveApp.getFolderById(logoParents[p]);
+      foundFile = pickBestLogoInFolder_(parent, normKey);
+    } catch (e) {}
+  }
+
+  // 3) 사용자의 주기업 폴더(구매업체 / 사진폴더) 직속 로고 파일 탐색
+  if (!foundFile && session.roots) {
+    const candidateIds = [];
+    if (session.roots.buyer && session.roots.buyer.folderId && session.roots.buyer.folderId !== CONFIG.FOLDERS.AUDOC_BUYERS) {
+      candidateIds.push(session.roots.buyer.folderId);
+    }
+    if (session.roots.photo && session.roots.photo.folderId && session.roots.photo.folderId !== CONFIG.FOLDERS.PHOTO_SHARE) {
+      candidateIds.push(session.roots.photo.folderId);
+    }
+    for (let i = 0; i < candidateIds.length && !foundFile; i++) {
+      try {
+        const fld = DriveApp.getFolderById(candidateIds[i]);
+        const f = pickBestLogoInFolder_(fld, '');
+        if (f && /로고|logo/i.test(f.getName())) {
+          foundFile = f;
+        }
+      } catch (e) {}
+    }
+  }
+
+  if (!foundFile) {
+    const miss = { ok: true, found: false };
+    try { cache.put(cacheKey, JSON.stringify(miss), 1800); } catch (e) {}
+    return miss;
+  }
+
+  try {
+    const blob = foundFile.getBlob();
+    const mime = blob.getContentType() || 'image/png';
+    const b64 = Utilities.base64Encode(blob.getBytes());
+    const dataUri = 'data:' + mime + ';base64,' + b64;
+    const out = {
+      ok: true,
+      found: true,
+      companyName: cleanName,
+      dataUri: dataUri,
+    };
+    // CacheService 100KB 제한 고려
+    if (dataUri.length < 90000) {
+      try { cache.put(cacheKey, JSON.stringify(out), 21600); } catch (e) {}
+    }
+    return out;
+  } catch (e) {
+    return { ok: true, found: false };
+  }
 }

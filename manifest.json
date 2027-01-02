@@ -1,7 +1,7 @@
 {
-  "name": "오독포탈",
-  "short_name": "오독포탈",
-  "description": "AuDoc 배포·주기업·사진 공유폴더 스마트 탐색기 (모바일 & PC 설치 앱)",
+  "name": "CloudServer",
+  "short_name": "CloudServer",
+  "description": "기업 전용 CloudServer 스마트 파일 포털",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
