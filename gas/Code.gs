@@ -505,7 +505,7 @@ function normalizePortalFolderPolicy_(rawFolder, fallbackVisible, fallbackRole, 
 function normalizePortalUserScope_(userScope) {
   if (!userScope || typeof userScope !== 'object' || userScope.enabled === false) {
     return {
-      deploy: { visible: true, role: 'viewer' },
+      deploy: { visible: true, role: 'viewer', allowedExts: [] },
       buyer: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
       photo: { visible: true, role: 'editor', scopeMode: 'all', subCompanies: [], allowedExts: [], nameKeywords: [] },
     };
@@ -521,6 +521,12 @@ function normalizePortalUserScope_(userScope) {
   const deployVisible = (userScope.deploy && typeof userScope.deploy.visible === 'boolean')
     ? userScope.deploy.visible
     : (legacyTabs.indexOf('deploy') !== -1);
+  const rawDeployExts = (userScope.deploy && Array.isArray(userScope.deploy.allowedExts)) ? userScope.deploy.allowedExts : [];
+  const deployAllowedExts = [];
+  rawDeployExts.forEach(function (x) {
+    const t = String(x || '').trim().replace(/^\./, '').toLowerCase();
+    if (t && deployAllowedExts.indexOf(t) === -1) deployAllowedExts.push(t);
+  });
 
   const buyer = normalizePortalFolderPolicy_(
     userScope.buyer,
@@ -540,7 +546,7 @@ function normalizePortalUserScope_(userScope) {
   );
 
   return {
-    deploy: { visible: deployVisible, role: 'viewer' },
+    deploy: { visible: deployVisible, role: 'viewer', allowedExts: deployAllowedExts },
     buyer: buyer,
     photo: photo,
   };
@@ -549,7 +555,6 @@ function normalizePortalUserScope_(userScope) {
 function getFolderFileFilter_(session, rootKey) {
   if (!session || session.isAdmin) return null;
   const rk = String(rootKey || '').trim().toLowerCase();
-  if (rk === 'deploy') return null;
   const r = (session.roots && session.roots[rk]) ? session.roots[rk] : null;
   if (r && r.fileFilter && typeof r.fileFilter === 'object') {
     const exts = Array.isArray(r.fileFilter.allowedExts) ? r.fileFilter.allowedExts : [];
@@ -557,6 +562,7 @@ function getFolderFileFilter_(session, rootKey) {
     if (exts.length > 0 || kws.length > 0) return r.fileFilter;
     return null;
   }
+  if (rk === 'deploy') return null;
   return session.fileFilter || null;
 }
 
@@ -647,7 +653,10 @@ function resolveUserRoots_(companyName, isAdmin, userScope) {
       canEdit: isAdmin, // 배포폴더는 일반 사용자 항상 다운로드 전용
       locked: !showDeploy,
       hidden: !showDeploy,
-      fileFilter: null,
+      fileFilter: isAdmin ? null : {
+        allowedExts: (deployPolicy && Array.isArray(deployPolicy.allowedExts)) ? deployPolicy.allowedExts : [],
+        nameKeywords: [],
+      },
     },
     buyer: {
       key: 'buyer',

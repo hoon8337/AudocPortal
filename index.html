@@ -2,9 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
   <script id="audocOtaBoot">
     (function () {
-      var BUILTIN_VER = '6.8.1';
+      var BUILTIN_VER = '6.8.5';
       var OTA_CACHE = 'audoc-portal-ota-v1';
       var OTA_DB = 'AudocPortalOTA';
       var OTA_KEY = 'portal_html';
@@ -82,7 +84,7 @@
     })();
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>CloudServer v6.8.1</title>
+  <title>CloudServer v6.8.5</title>
     <meta property="og:type" content="website" />
   <meta property="og:title" content="CloudServer" />
   <meta property="og:description" content="기업 전용 CloudServer 스마트 파일 탐색기 (모바일 & PC 지원)" />
@@ -1586,7 +1588,7 @@
         <img src="./logo-mark.png" alt="CloudServer 로고" />
       </div>
       <h1 class="login-title">CloudServer</h1>
-      <div class="login-brand-en">Enterprise File Hub <span class="login-ver-pill">v6.8.1</span></div>
+      <div class="login-brand-en">Enterprise File Hub <span class="login-ver-pill">v6.8.5</span></div>
       <p class="login-sub">등록된 CloudServer 이메일(또는 아이디)을 입력하시면<br />해당 메일로 6자리 인증번호가 발송됩니다.</p>
 
       <div id="stepEmail">
@@ -1628,7 +1630,7 @@
         <div id="companyBrandSlot" class="company-brand-slot" style="display:none;"></div>
         <div id="defaultBrandIcon" class="brand-icon"><img src="./logo-mark.png" alt="CloudServer" /></div>
         <span id="defaultBrandSub" class="brand-cloud-tag">CloudServer</span>
-        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.8.1 (클릭 시 CloudServer 최신버전 확인)" onclick="checkForPortalUpdate(true)">v6.8.1</button>
+        <button type="button" id="appVersionBadge" class="version-badge" title="현재 버전 v6.8.5 (클릭 시 CloudServer 최신버전 확인)" onclick="checkForPortalUpdate(true)">v6.8.5</button>
         <button type="button" id="btnCheckUpdate" class="update-check-btn" title="CloudServer 최신버전 확인 후 바로 업데이트" onclick="checkForPortalUpdate(true)">🔄 <span class="btn-label-hide-sm">업데이트 확인</span></button>
         <span id="companyBadge" class="company-badge"></span>
       </div>
@@ -2086,21 +2088,47 @@
     };
 
     /* ================= API CLIENT ================= */
+    const IDEMPOTENT_READ_ACTIONS = {
+      listFolder: true,
+      getSessionInfo: true,
+      listSubfoldersForPicker: true,
+      getCompanyLogo: true,
+      checkPortalOtaUpdate: true
+    };
+
     async function callApi(action, payload) {
       const body = Object.assign({ action: action }, payload || {});
       if (STATE.sessionToken && !body.sessionToken) body.sessionToken = STATE.sessionToken;
-      const res = await fetch(GAS_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(body),
-        redirect: 'follow'
-      });
+      const bodyStr = JSON.stringify(body);
+      const maxAttempts = IDEMPOTENT_READ_ACTIONS[action] ? 2 : 1;
+      let res = null;
+      let lastFetchErr = null;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        try {
+          res = await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr,
+            redirect: 'follow'
+          });
+          lastFetchErr = null;
+          break;
+        } catch (fetchErr) {
+          lastFetchErr = fetchErr;
+          if (attempt + 1 < maxAttempts) {
+            await new Promise(function (r) { setTimeout(r, 350); });
+          }
+        }
+      }
+      if (lastFetchErr || !res) {
+        throw lastFetchErr || new Error('네트워크 연결을 확인해 주세요.');
+      }
       const text = await res.text();
       let json;
       try {
         json = JSON.parse(text);
       } catch (e) {
-        throw new Error('서버 응답을 해석할 수 없습니다. Apps Script 새 버전 배포 상태를 확인해 주세요.');
+        throw new Error('서버 응답을 해석할 수 없습니다. CloudServer 연결 상태를 확인해 주세요.');
       }
       if (!json.ok) {
         const errMsg = String(json.error || '요청 처리 중 오류가 발생했습니다.');
@@ -2111,6 +2139,7 @@
         ) {
           stopSilentSync();
           clearSavedSessionToken();
+          if (typeof clearPersistentCaches === 'function') clearPersistentCaches();
           STATE.sessionToken = '';
           STATE.user = null;
           STATE.folderCache = {};
@@ -2237,6 +2266,7 @@
         STATE.sessionToken = data.sessionToken;
         STATE.user = data.user;
         saveSessionToken(data.sessionToken, keepLoggedIn);
+        if (typeof saveUserSnapshot === 'function') saveUserSnapshot(data.sessionToken, data.user);
         if (keepLoggedIn && STATE.pendingEmail) {
           try { localStorage.setItem(LAST_EMAIL_KEY, STATE.pendingEmail); } catch (e) {}
         }
@@ -2275,6 +2305,7 @@
         } catch (e) {}
       }
       clearSavedSessionToken();
+      if (typeof clearPersistentCaches === 'function') clearPersistentCaches();
       STATE.sessionToken = '';
       STATE.user = null;
       STATE.clipboard = null;
@@ -2524,8 +2555,9 @@
       }).catch(function () {});
     }
 
-    function enterApp() {
-      STATE.folderCache = {};
+    function enterApp(opts) {
+      opts = opts || {};
+      STATE.folderCache = loadPersistentFolderCache();
       STATE.treeNodes = {};
       STATE.treeExpanded = {};
       STATE.folders = [];
@@ -2541,8 +2573,8 @@
       updateViewToggleButton();
       updateTreeToggleButton();
       const firstRoot = syncRootTabsVisibility();
-      switchRoot(firstRoot);
-      prefetchOtherRoots(firstRoot);
+      switchRoot(firstRoot, { forceBackgroundRefresh: !!opts.fromSnapshot });
+      setTimeout(function () { prefetchOtherRoots(firstRoot); }, 250);
       scheduleSilentSync();
     }
 
@@ -2573,7 +2605,96 @@
     }
 
     /* ================= FOLDER LOADING & RENDERING ================= */
-    function switchRoot(rootKey) {
+    /* ================= FAST PERSISTENT SWR CACHE & PREFETCH ENGINE (v6.8.5) ================= */
+    const USER_SNAPSHOT_KEY = 'cloudserver_user_snapshot_v1';
+    const FOLDER_CACHE_STORAGE_KEY = 'cloudserver_folder_cache_v1';
+    const FOLDER_CACHE_PERSIST_TTL_MS = 30 * 60 * 1000; // 30분 영속 캐시
+    const FOLDER_CACHE_MAX_ENTRIES = 40;
+    const FOLDER_FRESH_TTL_MS = 12000; // 12초 이내는 서버 중복 호출 생략 (즉시 전환)
+    const INFLIGHT_FOLDER_REQS = new Map();
+    let _persistCacheSaveTimer = null;
+    let _hoverPrefetchTimer = null;
+    let _activePrefetchCount = 0;
+    const MAX_CONCURRENT_PREFETCH = 2;
+
+    function getTokenFingerprint(token) {
+      const s = String(token || '');
+      if (!s) return '';
+      return s.slice(0, 10) + ':' + s.slice(-8) + ':' + s.length;
+    }
+
+    function saveUserSnapshot(token, user) {
+      if (!token || !user) return;
+      try {
+        localStorage.setItem(USER_SNAPSHOT_KEY, JSON.stringify({
+          fp: getTokenFingerprint(token),
+          user: user,
+          ts: Date.now()
+        }));
+      } catch (e) {}
+    }
+
+    function loadUserSnapshot(token) {
+      if (!token) return null;
+      try {
+        const raw = localStorage.getItem(USER_SNAPSHOT_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.user || parsed.fp !== getTokenFingerprint(token)) return null;
+        if (Date.now() - (parsed.ts || 0) > 7 * 24 * 60 * 60 * 1000) return null;
+        return parsed.user;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function loadPersistentFolderCache() {
+      const out = {};
+      try {
+        const raw = localStorage.getItem(FOLDER_CACHE_STORAGE_KEY);
+        if (!raw) return out;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return out;
+        const now = Date.now();
+        Object.keys(parsed).forEach(function (k) {
+          const entry = parsed[k];
+          if (entry && entry.data && (now - (entry.ts || 0) < FOLDER_CACHE_PERSIST_TTL_MS)) {
+            out[k] = entry;
+          }
+        });
+      } catch (e) {}
+      return out;
+    }
+
+    function schedulePersistFolderCache() {
+      clearTimeout(_persistCacheSaveTimer);
+      _persistCacheSaveTimer = setTimeout(function () {
+        try {
+          const entries = Object.keys(STATE.folderCache || {}).map(function (k) {
+            return { k: k, v: STATE.folderCache[k] };
+          }).filter(function (x) {
+            return x.v && x.v.data && (Date.now() - (x.v.ts || 0) < FOLDER_CACHE_PERSIST_TTL_MS);
+          });
+          entries.sort(function (a, b) { return (b.v.ts || 0) - (a.v.ts || 0); });
+          const slim = {};
+          entries.slice(0, FOLDER_CACHE_MAX_ENTRIES).forEach(function (x) {
+            slim[x.k] = x.v;
+          });
+          localStorage.setItem(FOLDER_CACHE_STORAGE_KEY, JSON.stringify(slim));
+        } catch (e) {
+          try { localStorage.removeItem(FOLDER_CACHE_STORAGE_KEY); } catch (e2) {}
+        }
+      }, 280);
+    }
+
+    function clearPersistentCaches() {
+      try { localStorage.removeItem(USER_SNAPSHOT_KEY); } catch (e) {}
+      try { localStorage.removeItem(FOLDER_CACHE_STORAGE_KEY); } catch (e) {}
+      INFLIGHT_FOLDER_REQS.clear();
+    }
+
+    function switchRoot(rootKey, opts) {
+      opts = opts || {};
       const roots = (STATE.user && STATE.user.roots) || {};
       if (roots[rootKey] && roots[rootKey].hidden) {
         rootKey = syncRootTabsVisibility();
@@ -2584,7 +2705,7 @@
       });
       document.getElementById('searchInput').value = '';
       clearSelection();
-      loadFolder(rootKey, '');
+      loadFolder(rootKey, '', false, { forceBackgroundRefresh: !!opts.forceBackgroundRefresh });
     }
 
     function getCacheKey(rootKey, folderId) {
@@ -2598,14 +2719,59 @@
     function invalidateFolderCache(onlyFolderIds) {
       if (!Array.isArray(onlyFolderIds) || !onlyFolderIds.length) {
         STATE.folderCache = {};
+        schedulePersistFolderCache();
         return;
       }
       const idSet = new Set(onlyFolderIds.filter(Boolean));
+      const roots = (STATE.user && STATE.user.roots) || {};
       Object.keys(STATE.folderCache).forEach(function (k) {
         for (const fid of idSet) {
-          if (k.endsWith(':' + fid)) delete STATE.folderCache[k];
+          if (k.endsWith(':' + fid)) {
+            delete STATE.folderCache[k];
+            return;
+          }
+          // 루트 폴더 ID가 무효화 대상이면 :ROOT 키도 함께 제거
+          if (k.endsWith(':ROOT') && k.indexOf('|' + fid + ':ROOT') !== -1) {
+            delete STATE.folderCache[k];
+            return;
+          }
         }
       });
+      schedulePersistFolderCache();
+    }
+
+    // 삭제 직후 백그라운드 동기화·서버 지연으로 삭제 항목이 되살아나는 현상 원천 차단 (v6.8.5)
+    const RECENTLY_DELETED_IDS = new Map();
+    const RECENTLY_DELETED_TTL_MS = 30000;
+    let mutationInFlightCount = 0;
+    let lastMutationAt = 0;
+
+    function markRecentlyDeleted(ids) {
+      const exp = Date.now() + RECENTLY_DELETED_TTL_MS;
+      (ids || []).forEach(function (id) {
+        if (id) RECENTLY_DELETED_IDS.set(id, exp);
+      });
+      lastMutationAt = Date.now();
+    }
+
+    function unmarkRecentlyDeleted(ids) {
+      (ids || []).forEach(function (id) {
+        if (id) RECENTLY_DELETED_IDS.delete(id);
+      });
+    }
+
+    function isRecentlyDeleted(id) {
+      if (!id || !RECENTLY_DELETED_IDS.has(id)) return false;
+      if (Date.now() > RECENTLY_DELETED_IDS.get(id)) {
+        RECENTLY_DELETED_IDS.delete(id);
+        return false;
+      }
+      return true;
+    }
+
+    function filterOutRecentlyDeleted(list) {
+      if (!Array.isArray(list) || !RECENTLY_DELETED_IDS.size) return list || [];
+      return list.filter(function (it) { return !it || !isRecentlyDeleted(it.id); });
     }
 
     // 낙관적 UI: 이동/삭제 시 0ms 만에 화면에서 즉시 항목 제거 (실패 시 원복)
@@ -2642,7 +2808,7 @@
           delete STATE.treeNodes[nid];
           if (STATE.treeExpanded && STATE.treeExpanded.delete) STATE.treeExpanded.delete(nid);
         } else if (Array.isArray(node.children)) {
-          node.children = node.children.filter(function (cid) { return !idSet.has(cid); });
+          node.children = node.children.filter(function (c) { const cid = (c && typeof c === 'object') ? c.id : c; return !idSet.has(cid); });
         }
       });
 
@@ -2664,6 +2830,7 @@
       itemIds.forEach(function (rid) {
         delete STATE.folderCache[getCacheKey(STATE.rootKey, rid)];
       });
+      schedulePersistFolderCache();
 
       // 미리보기 창에 열려 있던 항목이 삭제된 경우 즉시 초기화
       if (typeof RIGHT_PREVIEW_ITEM !== 'undefined' && RIGHT_PREVIEW_ITEM && idSet.has(RIGHT_PREVIEW_ITEM.id)) {
@@ -2694,54 +2861,134 @@
       };
     }
 
+    function fetchFolderDedup(rootKey, folderId) {
+      const ck = getCacheKey(rootKey, folderId);
+      if (INFLIGHT_FOLDER_REQS.has(ck)) {
+        return INFLIGHT_FOLDER_REQS.get(ck);
+      }
+      const p = callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' })
+        .then(function (data) {
+          const now = Date.now();
+          STATE.folderCache[ck] = { data: data, ts: now };
+          if (data && data.currentFolder && data.currentFolder.id) {
+            STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: now };
+            const rInfo = STATE.user && STATE.user.roots && STATE.user.roots[rootKey];
+            if (rInfo && rInfo.folderId === data.currentFolder.id) {
+              STATE.folderCache[getCacheKey(rootKey, '')] = { data: data, ts: now };
+            }
+          }
+          schedulePersistFolderCache();
+          return data;
+        })
+        .finally(function () {
+          INFLIGHT_FOLDER_REQS.delete(ck);
+        });
+      INFLIGHT_FOLDER_REQS.set(ck, p);
+      return p;
+    }
+
+    function prefetchFolderQuietly(rootKey, folderId) {
+      if (!STATE.user || !rootKey || mutationInFlightCount > 0) return;
+      const rInfo = STATE.user.roots && STATE.user.roots[rootKey];
+      if (!rInfo || !rInfo.folderId) return;
+      const ck = getCacheKey(rootKey, folderId || '');
+      const existing = STATE.folderCache[ck];
+      if (existing && (Date.now() - (existing.ts || 0) < FOLDER_FRESH_TTL_MS * 3)) return;
+      if (INFLIGHT_FOLDER_REQS.has(ck) || _activePrefetchCount >= MAX_CONCURRENT_PREFETCH) return;
+      _activePrefetchCount++;
+      fetchFolderDedup(rootKey, folderId || '')
+        .catch(function () {})
+        .finally(function () { _activePrefetchCount = Math.max(0, _activePrefetchCount - 1); });
+    }
+
+    function scheduleHoverPrefetch(rootKey, folderId) {
+      if (!folderId || !rootKey) return;
+      clearTimeout(_hoverPrefetchTimer);
+      _hoverPrefetchTimer = setTimeout(function () {
+        prefetchFolderQuietly(rootKey, folderId);
+      }, 85);
+    }
+
+    function cancelHoverPrefetch() {
+      clearTimeout(_hoverPrefetchTimer);
+    }
+
+    function prefetchVisibleSubfolders(rootKey, folders) {
+      if (!Array.isArray(folders) || !folders.length || mutationInFlightCount > 0) return;
+      const targets = folders.slice(0, 3);
+      targets.forEach(function (f, i) {
+        setTimeout(function () {
+          if (STATE.rootKey !== rootKey || mutationInFlightCount > 0) return;
+          prefetchFolderQuietly(rootKey, f.id);
+        }, 220 + i * 260);
+      });
+    }
+
     function prefetchOtherRoots(activeRoot) {
-      ['deploy', 'buyer', 'photo'].forEach(function (rk) {
+      ['deploy', 'buyer', 'photo'].forEach(function (rk, idx) {
         if (rk === activeRoot) return;
         const rInfo = STATE.user && STATE.user.roots && STATE.user.roots[rk];
-        if (!rInfo || !rInfo.folderId) return;
-        const ck = getCacheKey(rk, '');
-        if (STATE.folderCache[ck]) return;
-        callApi('listFolder', { rootKey: rk, folderId: '' })
-          .then(function (data) { STATE.folderCache[ck] = { data: data, ts: Date.now() }; })
-          .catch(function () {});
+        if (!rInfo || !rInfo.folderId || rInfo.hidden) return;
+        setTimeout(function () {
+          prefetchFolderQuietly(rk, '');
+        }, 180 * idx);
       });
     }
 
     let loadSeq = 0;
-    async function loadFolder(rootKey, folderId, forceRefresh) {
+    async function loadFolder(rootKey, folderId, forceRefresh, opts) {
+      opts = opts || {};
       const seq = ++loadSeq;
       const stage = document.getElementById('explorerStage');
       const ck = getCacheKey(rootKey, folderId);
       const cached = !forceRefresh && STATE.folderCache[ck];
 
-      if (cached) {
-        // 0ms instant render from cache
+      if (cached && cached.data) {
+        // 0ms instant render from memory/persistent cache
         applyFolderData(cached.data);
+        // 12초 이내 신선한 캐시이고 강제 백그라운드 갱신이 아니면 불필요한 서버 왕복 생략
+        const ageMs = Date.now() - (cached.ts || 0);
+        if (!opts.forceBackgroundRefresh && ageMs < FOLDER_FRESH_TTL_MS) {
+          prefetchVisibleSubfolders(rootKey, STATE.folders);
+          return;
+        }
       } else {
         stage.innerHTML = '<div class="state-box"><div class="spinner"></div><div>폴더를 불러오는 중...</div></div>';
       }
 
       try {
-        const data = await callApi('listFolder', { rootKey: rootKey, folderId: folderId || '' });
-        STATE.folderCache[ck] = { data: data, ts: Date.now() };
-        if (data.currentFolder && data.currentFolder.id) {
-          STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
+        const data = await fetchFolderDedup(rootKey, folderId || '');
+        if (seq !== loadSeq) return;
+
+        if (cached && cached.data) {
+          // 백그라운드 갱신: 선택 중이면 UI 방해 금지, 변경 사항이 있을 때만 무깜빡임 재렌더링
+          if (STATE.selectedIds.size > 0 || mutationInFlightCount > 0) return;
+          const nextFolders = filterOutRecentlyDeleted(data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+          const nextFiles = filterOutRecentlyDeleted(data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+          const curSig = buildFolderSignature(STATE.folders, STATE.files);
+          const nextSig = buildFolderSignature(nextFolders, nextFiles);
+          const sameFolder = (data.currentFolder ? data.currentFolder.id : '') === STATE.currentFolderId;
+          const sameEdit = (!!data.canEdit) === (!!STATE.canEdit);
+          if (sameFolder && sameEdit && curSig === nextSig) {
+            prefetchVisibleSubfolders(rootKey, STATE.folders);
+            return;
+          }
         }
-        // Only re-render if still viewing this folder and no selection is active during background refresh
-        if (seq === loadSeq && (!cached || STATE.selectedIds.size === 0)) {
-          applyFolderData(data);
-        }
+        applyFolderData(data);
+        prefetchVisibleSubfolders(rootKey, STATE.folders);
       } catch (err) {
-        delete STATE.folderCache[ck];
-        if (seq === loadSeq) {
-          STATE.folders = [];
-          STATE.files = [];
-          STATE.allItems = [];
-          STATE.breadcrumbs = [];
-          document.getElementById('itemCountChip').textContent = '0개';
-          renderBreadcrumbs();
-          renderFolderTree();
-          stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+        if (!cached) {
+          delete STATE.folderCache[ck];
+          if (seq === loadSeq) {
+            STATE.folders = [];
+            STATE.files = [];
+            STATE.allItems = [];
+            STATE.breadcrumbs = [];
+            document.getElementById('itemCountChip').textContent = '0개';
+            renderBreadcrumbs();
+            renderFolderTree();
+            stage.innerHTML = '<div class="state-box" style="color:#b91c1c;">⚠️ ' + escapeHtml(err.message) + '</div>';
+          }
         }
       }
     }
@@ -2791,8 +3038,8 @@
       STATE.currentFolderId = data.currentFolder ? data.currentFolder.id : '';
       STATE.canEdit = !!data.canEdit;
       STATE.breadcrumbs = data.breadcrumbs || [];
-      STATE.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
-      STATE.files = (data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.folders = filterOutRecentlyDeleted(data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+      STATE.files = filterOutRecentlyDeleted(data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
       STATE.allItems = STATE.folders.concat(STATE.files);
       STATE.selectedIds.clear();
       STATE.lastClickedIndex = -1;
@@ -2807,7 +3054,7 @@
       document.getElementById('btnReviewCancel').style.display = (STATE.rootKey === 'photo' && STATE.canEdit && hasSubmittedInView) ? '' : 'none';
       document.getElementById('itemCountChip').textContent = STATE.allItems.length + '개';
 
-      syncTreeFromFolderData(data);
+      syncTreeFromFolderData(Object.assign({}, data, { folders: STATE.folders, files: STATE.files }));
       renderBreadcrumbs();
       renderFavoritesBar();
       updateCurrentFolderFavBtn();
@@ -2868,6 +3115,7 @@
       if (!STATE.sessionToken || !STATE.user) return false;
       if (document.hidden) return false;
       if (silentSyncInFlight) return false;
+      if (mutationInFlightCount > 0 || (Date.now() - lastMutationAt < 6000)) return false;
       if (STATE.selectedIds.size > 0) return false;
       const searchEl = document.getElementById('searchInput');
       if (searchEl && searchEl.value.trim()) return false;
@@ -2907,12 +3155,13 @@
           STATE.folderCache[getCacheKey(rootKey, data.currentFolder.id)] = { data: data, ts: Date.now() };
         }
 
-        // 사용자가 이미 다른 폴더로 이동했거나 선택/모달 작업 중이면 화면을 건드리지 않음
+        // 사용자가 이미 다른 폴더로 이동했거나 삭제·편집·선택·모달 작업 중이면 화면을 건드리지 않음
         if (seq !== loadSeq || rootKey !== STATE.rootKey || folderId !== STATE.currentFolderId) return;
+        if (mutationInFlightCount > 0 || (Date.now() - lastMutationAt < 6000)) return;
         if (STATE.selectedIds.size > 0 || document.querySelector('.modal-backdrop.open')) return;
 
-        const nextFolders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
-        const nextFiles = (data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        const nextFolders = filterOutRecentlyDeleted(data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        const nextFiles = filterOutRecentlyDeleted(data.files || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
         const nextSig = buildFolderSignature(nextFolders, nextFiles);
 
         // 변경 사항이 없으면 DOM을 전혀 건드리지 않음 (무깜빡임)
@@ -3067,7 +3316,7 @@
             : '<div class="item-thumb">' + getFileIcon(item) + '</div>');
 
         const dragAttrs = 'draggable="true" ondragstart="onItemDragStart(event, ' + idx + ')"' +
-          (item.isFolder ? ' ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
+          (item.isFolder ? ' onmouseenter="scheduleHoverPrefetch(STATE.rootKey, \'' + escapeHtml(item.id) + '\')" onmouseleave="cancelHoverPrefetch()" ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
 
         let quickBtns = '';
         if (item.isFolder) {
@@ -3121,7 +3370,7 @@
             : '<div class="card-preview">' + getFileIcon(item) + '</div>');
 
         const dragAttrs = 'draggable="true" ondragstart="onItemDragStart(event, ' + idx + ')"' +
-          (item.isFolder ? ' ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
+          (item.isFolder ? ' onmouseenter="scheduleHoverPrefetch(STATE.rootKey, \'' + escapeHtml(item.id) + '\')" onmouseleave="cancelHoverPrefetch()" ondragover="onFolderDragOver(event)" ondragleave="onFolderDragLeave(event)" ondrop="onFolderDrop(event, \'' + escapeHtml(item.id) + '\')"' : '');
 
         const justDone = STATE.justCompletedIds && STATE.justCompletedIds.has(item.id);
         html += '<div class="item-card' + (selected ? ' selected' : '') + (cutDim ? ' cut-dim' : '') + (justDone ? ' just-completed' : '') + '" ' +
@@ -4598,20 +4847,48 @@
       const msg = items.length === 1
         ? '"' + items[0].name + '" 항목을 휴지통으로 이동(삭제)하시겠습니까?'
         : '선택한 ' + items.length + '개 항목을 휴지통으로 이동(삭제)하시겠습니까?';
-      if (!confirm(msg)) return;
+      mutationInFlightCount++;
+      lastMutationAt = Date.now();
+      let confirmed = false;
+      try {
+        confirmed = confirm(msg);
+      } catch (e) {
+        confirmed = false;
+      }
+      if (!confirmed) {
+        mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
+        return;
+      }
+
+      const itemIds = items.map(function (it) { return it.id; });
       const payload = items.map(function (it) { return { id: it.id, isFolder: !!it.isFolder }; });
-      const rollback = optimisticRemoveItems(items.map(function (it) { return it.id; }));
+      // 진행 중이던 모든 백그라운드 동기화 결과를 즉시 무효화
+      loadSeq++;
+      stopSilentSync();
+      markRecentlyDeleted(itemIds);
+
+      const rollback = optimisticRemoveItems(itemIds);
       showToast('⚡ ' + items.length + '개 항목 삭제 중...');
       try {
         const data = await callApi('batchTrashItems', { items: payload });
-        showToast('✅ ' + (data.deletedCount || items.length) + '개 항목이 삭제되었습니다.');
-        if (items.some(function (it) { return it.isFolder; })) {
-          if (STATE.treeNodes[STATE.currentFolderId]) STATE.treeNodes[STATE.currentFolderId].loaded = false;
-          renderFolderTree();
+        lastMutationAt = Date.now();
+        invalidateFolderCache([STATE.currentFolderId].concat(itemIds));
+        // 현재 폴더 및 좌측 폴더 트리 DOM을 삭제 반영 상태로 확실히 재동기화
+        const curNode = STATE.treeNodes[STATE.currentFolderId];
+        if (curNode && Array.isArray(curNode.children)) {
+          curNode.children = curNode.children.filter(function (cid) { return !isRecentlyDeleted(cid); });
         }
+        renderExplorer();
+        renderFolderTree();
+        showToast('✅ ' + (data.deletedCount || items.length) + '개 항목이 삭제되었습니다.');
       } catch (err) {
+        unmarkRecentlyDeleted(itemIds);
         rollback();
         showToast('삭제 실패: ' + err.message);
+      } finally {
+        mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
+        lastMutationAt = Date.now();
+        scheduleSilentSync();
       }
     }
 
@@ -4766,17 +5043,27 @@
       if (!STATE.clipboard || !STATE.clipboard.items.length) return;
       if (!STATE.canEdit) { showToast('이 폴더에는 붙여넣기 권한이 없습니다.'); return; }
       const isCut = STATE.clipboard.mode === 'cut';
-      const items = STATE.clipboard.items;
-      showToast(items.length + '개 항목 ' + (isCut ? '이동 중...' : '복사 중...'));
+      const items = STATE.clipboard.items.slice();
+      const sourceFolderId = STATE.clipboard.sourceFolderId || '';
+      const targetFolderId = STATE.currentFolderId;
+      showToast('⚡ ' + items.length + '개 항목 ' + (isCut ? '이동 중...' : '복사 중...'));
+      mutationInFlightCount++;
+      lastMutationAt = Date.now();
+      stopSilentSync();
       try {
         const action = isCut ? 'batchMoveItems' : 'batchCopyItems';
-        const data = await callApi(action, { items: items, targetFolderId: STATE.currentFolderId });
+        const data = await callApi(action, { items: items, targetFolderId: targetFolderId });
         if (isCut) STATE.clipboard = null;
         renderClipboardBar();
-        showToast((isCut ? (data.movedCount || items.length) + '개 이동 완료!' : (data.copiedCount || items.length) + '개 복사 완료!'));
-        invalidateFolderCache(); loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        showToast((isCut ? '✅ ' + (data.movedCount || items.length) + '개 이동 완료!' : '✅ ' + (data.copiedCount || items.length) + '개 복사 완료!'));
+        invalidateFolderCache([targetFolderId, sourceFolderId].filter(Boolean));
+        loadFolder(STATE.rootKey, targetFolderId, true);
       } catch (err) {
         showToast((isCut ? '이동' : '복사') + ' 실패: ' + err.message);
+      } finally {
+        mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
+        lastMutationAt = Date.now();
+        scheduleSilentSync();
       }
     }
 
@@ -4822,16 +5109,29 @@
 
     async function loadPickerFolder(rootKey, folderId) {
       const list = document.getElementById('pickerList');
-      list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);">불러오는 중...</div>';
+      const ck = getCacheKey(rootKey, folderId || '');
+      const cached = STATE.folderCache[ck];
+      if (cached && cached.data) {
+        STATE.picker.folderId = cached.data.currentFolder ? cached.data.currentFolder.id : '';
+        STATE.picker.breadcrumbs = cached.data.breadcrumbs || [];
+        STATE.picker.folders = filterOutRecentlyDeleted(cached.data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        renderPickerCrumbs();
+        renderPickerList();
+        if (Date.now() - (cached.ts || 0) < FOLDER_FRESH_TTL_MS) return;
+      } else {
+        list.innerHTML = '<div style="padding:26px;text-align:center;color:var(--muted);">불러오는 중...</div>';
+      }
       try {
         const data = await callApi('listSubfoldersForPicker', { rootKey: rootKey, folderId: folderId || '' });
         STATE.picker.folderId = data.currentFolder ? data.currentFolder.id : '';
         STATE.picker.breadcrumbs = data.breadcrumbs || [];
-        STATE.picker.folders = (data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
+        STATE.picker.folders = filterOutRecentlyDeleted(data.folders || []).slice().sort(function (a, b) { return naturalCompare(a.name, b.name); });
         renderPickerCrumbs();
         renderPickerList();
       } catch (err) {
-        list.innerHTML = '<div style="padding:20px;color:#b91c1c;">' + escapeHtml(err.message) + '</div>';
+        if (!cached) {
+          list.innerHTML = '<div style="padding:20px;color:#b91c1c;">' + escapeHtml(err.message) + '</div>';
+        }
       }
     }
 
@@ -4878,8 +5178,13 @@
       btn.textContent = isMove ? '이동 중...' : '복사 중...';
       const pickedItems = STATE.picker.items.slice();
       const destId = STATE.picker.folderId;
+      const sourceId = STATE.currentFolderId;
       closeModal('pickerModal');
       btn.disabled = false;
+      mutationInFlightCount++;
+      lastMutationAt = Date.now();
+      stopSilentSync();
+      if (isMove) loadSeq++;
       const rollback = isMove ? optimisticRemoveItems(pickedItems.map(function (it) { return it.id; })) : null;
       if (!isMove) clearSelection();
       showToast('⚡ ' + pickedItems.length + '개 항목 ' + (isMove ? '이동 중...' : '고속 복사 중...'));
@@ -4891,12 +5196,16 @@
         });
         showToast(isMove ? ('✅ ' + (data.movedCount || pickedItems.length) + '개 이동 완료!') : ('✅ ' + (data.copiedCount || pickedItems.length) + '개 복사 완료!'));
         invalidateFolderCache([destId]);
-        if (!isMove && destId === STATE.currentFolderId) {
-          loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+        if (!isMove && destId === sourceId) {
+          loadFolder(STATE.rootKey, sourceId, true);
         }
       } catch (err) {
         if (rollback) rollback();
         showToast((isMove ? '이동' : '복사') + ' 실패: ' + err.message);
+      } finally {
+        mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
+        lastMutationAt = Date.now();
+        scheduleSilentSync();
       }
     }
 
@@ -5201,6 +5510,7 @@
         html += '<div class="tree-node-row' + (isCurrent ? ' active' : '') + '" ' +
           'data-tree-id="' + escapeHtml(folderId) + '" ' +
           'title="' + escapeHtml(node.name) + '" ' +
+          'onmouseenter="scheduleHoverPrefetch(\'' + escapeHtml(rk) + '\', \'' + escapeHtml(folderId) + '\')" onmouseleave="cancelHoverPrefetch()" ' +
           'onclick="loadFolder(\'' + escapeHtml(rk) + '\', \'' + escapeHtml(folderId) + '\')" ' +
           'ondragover="onTreeFolderDragOver(event, \'' + escapeHtml(folderId) + '\', \'' + escapeHtml(rk) + '\')" ' +
           'ondragleave="onTreeFolderDragLeave(event)" ' +
@@ -5659,6 +5969,10 @@
       if (!itemsToMove.length) return;
       const label = targetFolderName ? ('"' + targetFolderName + '" 폴더로 ') : '선택한 폴더로 ';
       const hasFolderMoved = itemsToMove.some(function (it) { return it.isFolder; });
+      mutationInFlightCount++;
+      lastMutationAt = Date.now();
+      stopSilentSync();
+      loadSeq++;
       const rollback = optimisticRemoveItems(itemsToMove.map(function (it) { return it.id; }));
       showToast('⚡ ' + label + itemsToMove.length + '개 항목 이동 중...');
       try {
@@ -5673,6 +5987,10 @@
       } catch (err) {
         rollback();
         showToast('이동 실패: ' + err.message);
+      } finally {
+        mutationInFlightCount = Math.max(0, mutationInFlightCount - 1);
+        lastMutationAt = Date.now();
+        scheduleSilentSync();
       }
     }
 
@@ -6302,7 +6620,7 @@
         }).catch(function () {});
       }
 
-      const APP_VERSION = '6.8.1';
+      const APP_VERSION = '6.8.5';
       let lastUpdateCheckAt = 0;
       let latestDetectedVersion = '';
 
@@ -6625,11 +6943,40 @@
       const savedToken = getSavedSessionToken();
       if (savedToken) {
         STATE.sessionToken = savedToken;
+        const cachedUser = loadUserSnapshot(savedToken);
+        if (cachedUser) {
+          // 0ms 즉시 접속 화면 진입 + 백그라운드 세션/권한 최신화
+          STATE.user = cachedUser;
+          enterApp({ fromSnapshot: true });
+          callApi('getSessionInfo', {}).then(function (data) {
+            if (!data || !data.user) return;
+            const prevRootsJson = JSON.stringify((STATE.user && STATE.user.roots) || {});
+            const nextRootsJson = JSON.stringify(data.user.roots || {});
+            const prevComp = (STATE.user && STATE.user.companyName) || '';
+            STATE.user = data.user;
+            saveUserSnapshot(savedToken, data.user);
+            if (prevRootsJson !== nextRootsJson || prevComp !== (data.user.companyName || '')) {
+              document.getElementById('companyBadge').textContent = data.user.companyName || (data.user.isAdmin ? '관리자' : '사용자');
+              applyPortalCompanyBranding(data.user);
+              const nextRoot = syncRootTabsVisibility();
+              if (nextRoot !== STATE.rootKey) {
+                switchRoot(nextRoot, { forceBackgroundRefresh: true });
+              } else {
+                loadFolder(STATE.rootKey, STATE.currentFolderId, true);
+              }
+            }
+          }).catch(function () {
+            // 세션 만료/권한 변경은 callApi 내부에서 자동 로그아웃 처리됨
+          });
+          return;
+        }
+
         let lastErr = null;
         for (let attempt = 0; attempt < 3; attempt++) {
           try {
             const data = await callApi('getSessionInfo', {});
             STATE.user = data.user;
+            saveUserSnapshot(savedToken, data.user);
             enterApp();
             return;
           } catch (e) {
@@ -6638,6 +6985,7 @@
             const isAuthExpired = /세션|만료|권한|인증|정지|차단|등록되지 않은|유효하지 않은|로그인/.test(msg);
             if (isAuthExpired) {
               clearSavedSessionToken();
+              clearPersistentCaches();
               STATE.sessionToken = '';
               break;
             }
