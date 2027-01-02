@@ -100,12 +100,17 @@ def main():
     print()
     print(f"[완료] {built_exe} 생성 성공!")
 
-    # 3) 구글 드라이브 동기화 폴더(13.1.Patch_AuDocPortal)가 있으면 자동 복사
+    # 3) 구글 드라이브 동기화 폴더(10.Program\12,AuDocPortal 및 13.1.Patch_AuDocPortal) 자동 복사
     patch_dir = find_gdrive_patch_folder()
     if patch_dir:
         shutil.copy2(built_exe, os.path.join(patch_dir, EXE_NAME))
         shutil.copy2(manifest_dst, os.path.join(patch_dir, "patch_manifest.json"))
         print(f"[자동 업로드 완료] {patch_dir} 폴더에 최신 패치가 복사되었습니다!")
+        drive_root = os.path.dirname(patch_dir)
+        prog_dir = os.path.join(drive_root, "10.Program", "12,AuDocPortal")
+        if os.path.isdir(prog_dir):
+            shutil.copy2(built_exe, os.path.join(prog_dir, EXE_NAME))
+            print(f"[자동 업로드 완료] {prog_dir} 폴더에도 실행파일이 복사되었습니다!")
     else:
         print()
         print("[안내] 아래 2개 파일을 구글 드라이브 '13.1.Patch_AuDocPortal' 폴더에 업로드해 주세요:")
