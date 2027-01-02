@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   AUDOC_GAS_API_URL: 'https://script.google.com/macros/s/AKfycbzl--brHEnxL5C4ibuTxVSHm1rf-Zsln83iZSwB9cSi--uVRp-YRIwD-1VwxEGdhkZ6/exec'
@@ -161,3 +161,17 @@ jobs:
           # 2) 13.1.Patch_AuDocPortal
           upload_via_gas("patch", exe_path, exe_name, "application/octet-stream")
           upload_via_gas("patch", manifest_path, "patch_manifest.json", "application/json")
+
+      - name: Publish GitHub Release (Latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: AuDoc Portal PC v${{ steps.ver.outputs.version }}
+          body: |
+            CloudServer PC 실행기 v${{ steps.ver.outputs.version }} 자동 빌드 배포본입니다.
+            - ${{ steps.ver.outputs.exe_name }}
+            - patch_manifest.json
+          make_latest: true
+          files: |
+            pc_app/dist/${{ steps.ver.outputs.exe_name }}
+            pc_app/dist/patch_manifest.json
